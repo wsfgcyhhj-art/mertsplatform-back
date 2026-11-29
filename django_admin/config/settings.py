@@ -349,6 +349,11 @@ UNFOLD = {
                         "link": reverse_lazy("admin:admin_panel_platformsetting_changelist"),
                     },
                     {
+                        "title": "Виньетки (Вход / Регистрация)",
+                        "icon": "portrait",
+                        "link": reverse_lazy("admin:admin_panel_authvignette_changelist"),
+                    },
+                    {
                         "title": "Очередь Telegram",
                         "icon": "send",
                         "link": reverse_lazy("admin:admin_panel_telegramoutbox_changelist"),

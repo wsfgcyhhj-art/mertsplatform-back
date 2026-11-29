@@ -1439,6 +1439,217 @@ class BackendFlexibilityAndBugfixesTests(TransactionTestCase):
         self.assertIn('PDF', preview_html)
         self.assertNotIn('<img', preview_html)
 
+    def test_auth_vignette_defaults_and_missing_images(self):
+        from admin_panel.models import AuthVignette
+        from admin_panel.services.settings_service import AUTH_VIGNETTES, AUTH_VIGNETTE_KEYS
+
+        config = self.client.get('/api/v1/system/config').json()
+        self.assertEqual(AuthVignette.objects.filter(key__in=AUTH_VIGNETTE_KEYS).count(), 2)
+        for screen, default in AUTH_VIGNETTES.items():
+            self.assertEqual(config['platform']['authVignette'][screen], {
+                'imageUrl': None, 'quote': default['quote'],
+            })
+            self.assertNotIn(f'auth_vignette_{screen}', config['settings'])
+            self.assertEqual(self.client.get(f'/api/v1/media/auth-vignette/{screen}').status_code, 404)
+        self.assertEqual(self.client.get('/api/v1/media/auth-vignette/other').status_code, 404)
+
+        setting = AuthVignette.objects.get(key='auth_vignette_login')
+        setting.value = json.dumps({'asset_id': None, 'quote': 'Сохранённая цитата без фото'})
+        setting.save()
+        self.assertEqual(self.client.get('/api/v1/system/config').json()['platform']['authVignette']['login'], {
+            'imageUrl': None, 'quote': AUTH_VIGNETTES['login']['quote'],
+        })
+
+    def test_auth_vignette_admin_upload_config_and_independent_replacement(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from admin_panel.models import AuthVignette
+        from admin_panel.services.media_service import AUTH_VIGNETTE_KIND
+
+        self.client.get('/api/v1/system/config')
+        rows = {screen: AuthVignette.objects.get(key=f'auth_vignette_{screen}') for screen in ('login', 'register')}
+        images = {}
+        with override_settings(PLATFORM_OWNER_ADMIN_ID=str(self.owner.pk)):
+            self.client.force_login(self.owner)
+            listing = self.client.get('/admin/admin_panel/authvignette/')
+            self.assertEqual(listing.status_code, 200)
+            self.assertContains(listing, 'Виньетки (Вход / Регистрация)')
+            self.assertEqual(len(listing.context['cl'].result_list), 2)
+            for screen, size, fmt, mime in [
+                ('login', (1800, 3000), 'PNG', 'image/png'),
+                ('register', (300, 400), 'JPEG', 'image/jpeg'),
+            ]:
+                image = io.BytesIO()
+                Image.new('RGB', size, 'navy').save(image, format=fmt)
+                url = f'/admin/admin_panel/authvignette/{rows[screen].pk}/change/'
+                form_page = self.client.get(url)
+                self.assertContains(form_page, 'multipart/form-data')
+                self.assertEqual(set(form_page.context['adminform'].form.fields), {'photo', 'quote'})
+                response = self.client.post(url, {
+                    'quote': f'Цитата {screen}',
+                    'photo': SimpleUploadedFile(f'{screen}.{fmt.lower()}', image.getvalue(), mime),
+                })
+                self.assertEqual(response.status_code, 302)
+                rows[screen].refresh_from_db()
+                asset_id = json.loads(rows[screen].value)['asset_id']
+                images[screen] = MediaAsset.objects.get(pk=asset_id)
+                self.assertEqual(images[screen].kind, AUTH_VIGNETTE_KIND)
+                self.assertEqual(images[screen].mime_type, 'image/webp')
+                self.assertEqual(images[screen].size_bytes, len(images[screen].data))
+                with Image.open(io.BytesIO(bytes(images[screen].data))) as optimized:
+                    self.assertEqual(optimized.format, 'WEBP')
+                    self.assertEqual(optimized.size, (720, 1200) if screen == 'login' else (300, 400))
+                self.assertContains(self.client.get(url), f'/api/v1/media/{asset_id}')
+            self.assertContains(self.client.get('/admin/admin_panel/authvignette/'), f'/api/v1/media/{images["login"].pk}')
+
+            replacement = io.BytesIO()
+            Image.new('RGBA', (90, 120), (255, 0, 0, 128)).save(replacement, format='WEBP')
+            self.assertEqual(self.client.post(f'/admin/admin_panel/authvignette/{rows["login"].pk}/change/', {
+                'quote': 'Новая цитата',
+                'photo': SimpleUploadedFile('new.webp', replacement.getvalue(), 'image/webp'),
+            }).status_code, 302)
+
+        self.assertFalse(MediaAsset.objects.filter(pk=images['login'].pk).exists())
+        self.assertTrue(MediaAsset.objects.filter(pk=images['register'].pk).exists())
+        self.assertEqual(MediaAsset.objects.filter(kind=AUTH_VIGNETTE_KIND).count(), 2)
+        rows['login'].refresh_from_db()
+        new_id = json.loads(rows['login'].value)['asset_id']
+        self.assertNotEqual(new_id, images['login'].pk)
+        self.client.logout()
+        config = self.client.get('/api/v1/system/config', secure=True).json()
+        for screen in ('login', 'register'):
+            endpoint = f'/api/v1/media/auth-vignette/{screen}'
+            self.assertEqual(config['platform']['authVignette'][screen], {
+                'imageUrl': 'https://testserver' + endpoint,
+                'quote': 'Новая цитата' if screen == 'login' else 'Цитата register',
+            })
+            response = self.client.get(endpoint, HTTP_ACCEPT='image/webp', HTTP_AUTHORIZATION='Bearer invalid')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response['Content-Type'], 'image/webp')
+            self.assertEqual(response['Content-Length'], str(len(response.content)))
+            self.assertEqual(response['Cross-Origin-Resource-Policy'], 'cross-origin')
+            self.assertEqual(response['Cache-Control'], 'public, max-age=86400')
+        self.assertEqual(self.client.get('/api/v1/media/auth-vignette/register').content, bytes(images['register'].data))
+
+        MediaAsset.objects.get(pk=new_id).delete()
+        config = self.client.get('/api/v1/system/config', secure=True).json()
+        self.assertIsNone(config['platform']['authVignette']['login']['imageUrl'])
+        self.assertEqual(self.client.get('/api/v1/media/auth-vignette/login').status_code, 404)
+
+    def test_auth_vignette_permissions_and_invalid_form_preserves_image(self):
+        from django.contrib.auth import get_user_model
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from admin_panel.models import AuthVignette
+        from admin_panel.services.media_service import AUTH_VIGNETTE_KIND, save_auth_vignette
+        from admin_panel.services.settings_service import AUTH_VIGNETTES
+
+        image = io.BytesIO()
+        Image.new('RGB', (90, 120)).save(image, format='PNG')
+        saved = save_auth_vignette('login', 'Исходная цитата', image=(image.getvalue(), 'image/png'))
+        original_value = saved.value
+        original_id = json.loads(saved.value)['asset_id']
+        url = f'/admin/admin_panel/authvignette/{saved.pk}/change/'
+        non_owner = get_user_model().objects.create_superuser(username='vignette-other-owner', password='Other-Owner-2026!')
+        with override_settings(PLATFORM_OWNER_ADMIN_ID=str(self.owner.pk)):
+            self.client.force_login(non_owner)
+            for path in ('/admin/admin_panel/authvignette/', url, '/admin/admin_panel/authvignette/add/'):
+                self.assertEqual(self.client.get(path).status_code, 403)
+            self.assertEqual(self.client.post(url, {'quote': 'Tampered'}).status_code, 403)
+            self.client.force_login(self.owner)
+            self.assertEqual(self.client.get('/admin/admin_panel/authvignette/add/').status_code, 403)
+            self.assertEqual(self.client.post(f'/admin/admin_panel/authvignette/{saved.pk}/delete/').status_code, 403)
+            self.assertEqual(self.client.get(f'/admin/admin_panel/platformsetting/{saved.pk}/change/').status_code, 302)
+            generic = self.client.get('/admin/admin_panel/platformsetting/')
+            self.assertNotContains(generic, 'auth_vignette_login')
+            for payload, mime in [(b'broken', 'image/png'), (image.getvalue(), 'image/gif'), (image.getvalue(), 'image/svg+xml')]:
+                with self.subTest(mime=mime):
+                    invalid = self.client.post(url, {
+                        'quote': 'Не сохранять',
+                        'photo': SimpleUploadedFile('bad.png', payload, mime),
+                    })
+                    self.assertEqual(invalid.status_code, 200)
+                    self.assertIn('photo', invalid.context['adminform'].form.errors)
+                    saved.refresh_from_db()
+                    self.assertEqual(saved.value, original_value)
+                    self.assertEqual(MediaAsset.objects.filter(kind=AUTH_VIGNETTE_KIND).count(), 1)
+            self.assertEqual(self.client.post(url, {'quote': ''}).status_code, 302)
+            saved.refresh_from_db()
+            self.assertEqual(json.loads(saved.value), {'asset_id': original_id, 'quote': AUTH_VIGNETTES['login']['quote']})
+            self.assertEqual(AuthVignette.objects.filter(key__startswith='auth_vignette_').count(), 2)
+
+    def test_auth_vignette_validation_limits_and_exif(self):
+        from unittest.mock import Mock, patch
+        from admin_panel.services.media_service import AUTH_VIGNETTE_KIND, get_media_limit, read_upload, validate_image_buffer
+        from admin_panel.services.settings_service import validate_setting_value
+        from django.core.exceptions import ValidationError
+
+        limit = get_media_limit(AUTH_VIGNETTE_KIND)
+        self.assertEqual(limit, 10 * 1024**2)
+        upload = Mock(size=limit)
+        upload.read.return_value = b'x' * limit
+        self.assertEqual(len(read_upload(upload, AUTH_VIGNETTE_KIND)), limit)
+        upload.size = limit + 1
+        with self.assertRaises(ValueError):
+            read_upload(upload, AUTH_VIGNETTE_KIND)
+        with self.assertRaises(ValueError):
+            validate_image_buffer(b'x' * (limit + 1), 'image/png', kind=AUTH_VIGNETTE_KIND)
+        for fmt in ('GIF', 'TIFF'):
+            image = io.BytesIO()
+            Image.new('RGB', (10, 20)).save(image, format=fmt)
+            with self.assertRaises(ValueError):
+                validate_image_buffer(image.getvalue(), 'image/png', kind=AUTH_VIGNETTE_KIND)
+        image = io.BytesIO()
+        exif = Image.Exif()
+        exif[274] = 6
+        Image.new('RGB', (10, 20)).save(image, format='JPEG', exif=exif)
+        optimized = validate_image_buffer(image.getvalue(), 'image/jpeg', kind=AUTH_VIGNETTE_KIND)
+        with Image.open(io.BytesIO(optimized)) as result:
+            self.assertEqual(result.size, (20, 10))
+        with patch('admin_panel.services.media_service.MAX_PIXELS', 100), self.assertRaises(ValueError):
+            validate_image_buffer(image.getvalue(), 'image/jpeg', kind=AUTH_VIGNETTE_KIND)
+        for value, value_type in [
+            ([], 'json'), ({'asset_id': None, 'quote': 'x', 'author': 'x'}, 'json'),
+            ({'asset_id': 123, 'quote': 'x'}, 'json'), ({'asset_id': None, 'quote': 123}, 'json'),
+            ({'asset_id': None, 'quote': 'x'}, 'text'),
+        ]:
+            with self.subTest(value=value), self.assertRaises(ValidationError):
+                validate_setting_value('auth_vignette_login', json.dumps(value), value_type)
+
+    def test_auth_vignette_shared_asset_and_transaction_rollback(self):
+        from unittest.mock import patch
+        from admin_panel.models import AuthVignette, ShopProduct
+        from admin_panel.services.media_service import AUTH_VIGNETTE_KIND, save_auth_vignette
+
+        image = io.BytesIO()
+        Image.new('RGB', (90, 120)).save(image, format='PNG')
+        upload = (image.getvalue(), 'image/png')
+        login = save_auth_vignette('login', 'Вход', image=upload)
+        shared_id = json.loads(login.value)['asset_id']
+        self.client.get('/api/v1/system/config')
+        register = AuthVignette.objects.get(key='auth_vignette_register')
+        register.value = json.dumps({'asset_id': shared_id, 'quote': 'Регистрация'})
+        register.save()
+        self.assertEqual(
+            self.client.get('/api/v1/system/config').json()['platform']['authVignette']['register']['quote'],
+            'Регистрация',
+        )
+        save_auth_vignette('login', 'Новое фото', image=upload)
+        self.assertTrue(MediaAsset.objects.filter(pk=shared_id).exists())
+        self.assertEqual(self.client.get('/api/v1/media/auth-vignette/register').status_code, 200)
+
+        ShopProduct.objects.create(
+            title='Общее фото', price_som=1, price_coins=1,
+            image_url=f'https://testserver/api/v1/media/{shared_id}',
+        )
+        save_auth_vignette('register', 'Новое фото регистрации', image=upload)
+        self.assertTrue(MediaAsset.objects.filter(pk=shared_id).exists())
+
+        saved_value = AuthVignette.objects.get(pk=login.pk).value
+        with patch('admin_panel.models.PlatformSetting.save', side_effect=RuntimeError('save failed')):
+            with self.assertRaises(RuntimeError):
+                save_auth_vignette('login', 'Откат', image=upload)
+        self.assertEqual(AuthVignette.objects.get(pk=login.pk).value, saved_value)
+        self.assertEqual(MediaAsset.objects.filter(kind=AUTH_VIGNETTE_KIND).count(), 3)
+
     def test_auth_background_video_fallback_and_disable(self):
         from pathlib import Path
         from unittest.mock import patch

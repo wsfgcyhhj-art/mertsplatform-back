@@ -47,6 +47,7 @@ from .models import (
     MonthlyScoreArchive,
     MediaAsset,
     PlatformSetting,
+    AuthVignette,
     RoleChoices,
     SubmissionStatusChoices,
     TriggerTypeChoices,
@@ -68,10 +69,13 @@ from admin_panel.services.media_service import (
     read_auth_background_video,
 )
 from admin_panel.services.settings_service import (
+    AUTH_VIGNETTES,
+    AUTH_VIGNETTE_KEYS,
     SYSTEM_CONFIG_CACHE_KEY,
     cache_delete_safe,
     ensure_default_settings,
     invalidate_settings_cache,
+    parse_setting_value,
     validate_telegram_html,
 )
 from admin_panel.services.group_service import (
@@ -2030,7 +2034,7 @@ class PlatformSettingAdmin(ModelAdmin):
 
     def get_queryset(self, request):
         ensure_default_settings()
-        return super().get_queryset(request)
+        return super().get_queryset(request).exclude(key__in=AUTH_VIGNETTE_KEYS)
 
     def has_view_permission(self, request, obj=None):
         return is_admin_owner(request.user)
@@ -2058,6 +2062,101 @@ class PlatformSettingAdmin(ModelAdmin):
             raise PermissionDenied('Только владелец может сбрасывать кеш настроек.')
         invalidate_settings_cache()
         self.message_user(request, 'Кеш настроек и публичного конфига очищен.', level=messages.SUCCESS)
+
+
+class AuthVignetteAdminForm(forms.ModelForm):
+    photo = forms.FileField(
+        label='Фото', required=False,
+        help_text='JPEG, PNG или WebP до 10 МБ. Вписывается в 900×1200 без обрезки и увеличения.',
+        widget=forms.FileInput(attrs={'accept': 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'}),
+    )
+    quote = forms.CharField(
+        label='Цитата', required=False,
+        help_text='Без подписи автора. Пустое поле заменяется дефолтной цитатой.',
+        widget=forms.Textarea(attrs={'rows': 4}),
+    )
+
+    class Meta:
+        model = AuthVignette
+        fields = ('photo', 'quote')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        value = parse_setting_value(self.instance.value, 'json')
+        self.fields['quote'].initial = value.get('quote', '') if isinstance(value, dict) else ''
+
+    def clean_photo(self):
+        from .services.media_service import AUTH_VIGNETTE_KIND, read_upload, validate_image_buffer
+        uploaded = self.cleaned_data.get('photo')
+        self._validated_photo = None
+        if uploaded:
+            try:
+                raw = read_upload(uploaded, AUTH_VIGNETTE_KIND)
+                validate_image_buffer(raw, uploaded.content_type, kind=AUTH_VIGNETTE_KIND)
+                self._validated_photo = (raw, uploaded.content_type)
+            except (ValueError, OSError) as error:
+                raise forms.ValidationError(str(error)) from error
+            finally:
+                uploaded.seek(0)
+        return uploaded
+
+
+@admin.register(AuthVignette)
+class AuthVignetteAdmin(ModelAdmin):
+    form = AuthVignetteAdminForm
+    list_display = ('screen_name', 'image_preview', 'quote_text', 'updated_at')
+    fields = ('screen_name', 'image_preview', 'photo', 'quote')
+    readonly_fields = ('screen_name', 'image_preview')
+    ordering = ('key',)
+    actions = None
+
+    def get_queryset(self, request):
+        ensure_default_settings()
+        return super().get_queryset(request).filter(key__in=AUTH_VIGNETTE_KEYS)
+
+    def has_module_permission(self, request):
+        return is_admin_owner(request.user)
+
+    def has_view_permission(self, request, obj=None):
+        return is_admin_owner(request.user)
+
+    def has_change_permission(self, request, obj=None):
+        return is_admin_owner(request.user)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description='Экран')
+    def screen_name(self, obj):
+        return AUTH_VIGNETTES[obj.key.removeprefix('auth_vignette_')]['title']
+
+    @admin.display(description='Цитата')
+    def quote_text(self, obj):
+        value = parse_setting_value(obj.value, 'json')
+        return value.get('quote', '') if isinstance(value, dict) else ''
+
+    @admin.display(description='Фото')
+    def image_preview(self, obj):
+        value = parse_setting_value(obj.value, 'json')
+        asset_id = value.get('asset_id') if isinstance(value, dict) else None
+        if not asset_id:
+            return 'Фото ещё не загружено'
+        return format_html(
+            '<img src="/api/v1/media/{}" alt="{}" loading="lazy" '
+            'style="max-width:90px;max-height:120px;object-fit:contain;border-radius:8px;" />',
+            asset_id, self.screen_name(obj),
+        )
+
+    def save_model(self, request, obj, form, change):
+        from .services.media_service import save_auth_vignette
+        saved = save_auth_vignette(
+            obj.key.removeprefix('auth_vignette_'), form.cleaned_data['quote'],
+            image=form._validated_photo,
+        )
+        obj.value, obj.updated_at = saved.value, saved.updated_at
 
 
 from admin_panel.models import TelegramOutbox

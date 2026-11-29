@@ -46,6 +46,7 @@ from admin_panel.views import (
     SystemConfigView,
     HealthCheckView,
     AuthBackgroundVideoView,
+    AuthVignetteView,
     InstructionPdfView,
     MediaAssetDetailView,
     MediaPresetsCatalogView,
@@ -103,6 +104,7 @@ urlpatterns = [
     path('api/v1/media/presets/icons/<str:slug>', PresetIconDetailView.as_view(), name='media-preset-icon'),
     path('api/v1/media/instruction', InstructionPdfView.as_view(), name='media-instruction'),
     path('api/v1/media/auth-bg', AuthBackgroundVideoView.as_view(), name='media-auth-bg'),
+    path('api/v1/media/auth-vignette/<str:screen>', AuthVignetteView.as_view(), name='media-auth-vignette'),
     path('api/v1/media/<str:id>', MediaAssetDetailView.as_view(), name='media-detail'),
 
     # Curriculum: Lessons & Tasks

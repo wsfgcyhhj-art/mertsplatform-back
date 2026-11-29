@@ -899,6 +899,44 @@ paths:
               schema:
                 type: string
           description: Байтовый диапазон невыполним.
+  /api/v1/media/auth-vignette/{screen}:
+    get:
+      operationId: v1_media_auth_vignette_retrieve
+      summary: Получить фото виньетки входа или регистрации
+      parameters:
+      - in: path
+        name: screen
+        schema:
+          type: string
+          enum:
+          - login
+          - register
+        required: true
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Cross-Origin-Resource-Policy:
+              schema:
+                type: string
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/media/instruction:
     get:
       operationId: v1_media_instruction_retrieve
@@ -2293,6 +2331,28 @@ components:
       - accessToken
       - refreshToken
       - user
+    AuthVignetteConfig:
+      type: object
+      properties:
+        login:
+          $ref: '#/components/schemas/AuthVignetteScreen'
+        register:
+          $ref: '#/components/schemas/AuthVignetteScreen'
+      required:
+      - login
+      - register
+    AuthVignetteScreen:
+      type: object
+      properties:
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+        quote:
+          type: string
+      required:
+      - imageUrl
+      - quote
     AvatarUploadRequestRequest:
       type: object
       properties:
@@ -3612,6 +3672,8 @@ components:
           nullable: true
           description: URL видео для входа и регистрации. Null, если видео отключено
             или отсутствует.
+        authVignette:
+          $ref: '#/components/schemas/AuthVignetteConfig'
         welcomeTitle:
           type: string
         welcomeText:
@@ -3619,6 +3681,7 @@ components:
       required:
       - apiVersion
       - authBackgroundVideoUrl
+      - authVignette
       - frontendUrl
       - instructionPdfUrl
       - name

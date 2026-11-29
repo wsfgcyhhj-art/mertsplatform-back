@@ -11,14 +11,20 @@ from admin_panel.serializers import (
     MediaPresetsCatalogResponseSerializer,
 )
 from admin_panel.services.media_presets import get_all_media_presets_catalog
-from admin_panel.services.media_service import AUTH_BACKGROUND_VIDEO_ID, DEFAULT_AUTH_BACKGROUND_VIDEO_PATH
+from admin_panel.services.media_service import (
+    AUTH_BACKGROUND_VIDEO_ID,
+    DEFAULT_AUTH_BACKGROUND_VIDEO_PATH,
+    get_auth_vignette_asset,
+)
 from admin_panel.services.settings_service import (
+    AUTH_VIGNETTES,
     DEFAULT_SETTINGS_MAP,
     SETTINGS_CACHE_TTL,
     SYSTEM_CONFIG_CACHE_KEY,
     cache_get_safe,
     cache_set_safe,
     get_all_settings,
+    get_auth_vignette,
     get_public_settings,
 )
 from admin_panel.services.telegram_service import get_bot_token, get_bot_username, get_frontend_url
@@ -47,6 +53,16 @@ ACHIEVEMENT_TRIGGER_TYPES = [
 ]
 
 
+class AuthVignetteScreenSerializer(serializers.Serializer):
+    imageUrl = serializers.URLField(allow_null=True)
+    quote = serializers.CharField()
+
+
+class AuthVignetteConfigSerializer(serializers.Serializer):
+    login = AuthVignetteScreenSerializer()
+    register = AuthVignetteScreenSerializer()
+
+
 class SystemPlatformInfoSerializer(serializers.Serializer):
     name = serializers.CharField()
     apiVersion = serializers.CharField()
@@ -56,6 +72,7 @@ class SystemPlatformInfoSerializer(serializers.Serializer):
     authBackgroundVideoUrl = serializers.URLField(
         allow_null=True, help_text='URL видео для входа и регистрации. Null, если видео отключено или отсутствует.',
     )
+    authVignette = AuthVignetteConfigSerializer()
     welcomeTitle = serializers.CharField()
     welcomeText = serializers.CharField()
 
@@ -160,6 +177,14 @@ class SystemConfigView(APIView):
         ):
             auth_video_url = request.build_absolute_uri(reverse('media-auth-bg'))
 
+        auth_vignette = {}
+        for screen, default in AUTH_VIGNETTES.items():
+            asset = get_auth_vignette_asset(screen, defer_data=True)
+            auth_vignette[screen] = {
+                'imageUrl': request.build_absolute_uri(reverse('media-auth-vignette', kwargs={'screen': screen})) if asset else None,
+                'quote': get_auth_vignette(screen)['quote'] if asset else default['quote'],
+            }
+
         payload = {
             "platform": {
                 "name": cfg.get('platform_name') or "MertsPlatform",
@@ -168,6 +193,7 @@ class SystemConfigView(APIView):
                 "supportUrl": cfg.get('support_url') or f"https://t.me/{bot_username}",
                 "instructionPdfUrl": cfg.get('instruction_pdf_url') or DEFAULT_SETTINGS_MAP['instruction_pdf_url']['value'],
                 "authBackgroundVideoUrl": auth_video_url,
+                "authVignette": auth_vignette,
                 "welcomeTitle": cfg.get('welcome_title') or "",
                 "welcomeText": cfg.get('welcome_text') or "",
             },

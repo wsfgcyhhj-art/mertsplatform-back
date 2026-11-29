@@ -746,3 +746,10 @@ class PlatformSetting(models.Model):
 
     def __str__(self):
         return f"{self.key} = {self.value[:60]}"
+
+
+class AuthVignette(PlatformSetting):
+    class Meta:
+        proxy = True
+        verbose_name = 'Виньетка входа / регистрации'
+        verbose_name_plural = 'Виньетки (Вход / Регистрация)'

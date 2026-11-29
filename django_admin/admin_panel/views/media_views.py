@@ -17,13 +17,14 @@ from admin_panel.services.media_service import (
     DEFAULT_AUTH_BACKGROUND_VIDEO_PATH,
     DEFAULT_INSTRUCTION_PDF_PATH,
     get_active_instruction_pdf_asset,
+    get_auth_vignette_asset,
 )
 from admin_panel.services.media_presets import (
     find_preset_banner,
     find_preset_avatar,
     get_all_media_presets_catalog,
 )
-from admin_panel.services.settings_service import get_setting
+from admin_panel.services.settings_service import AUTH_VIGNETTES, get_setting
 from admin_panel.achievement_icons import find_preset_icon
 
 
@@ -195,6 +196,41 @@ class InstructionPdfView(APIView):
         response['X-Content-Type-Options'] = 'nosniff'
         response['Cross-Origin-Resource-Policy'] = 'cross-origin'
         return response
+
+
+class AuthVignetteView(APIView):
+    serializer_class = EmptyRequestSerializer
+    authentication_classes = ()
+    permission_classes = [AllowAny]
+
+    def perform_content_negotiation(self, request, force=False):
+        return super().perform_content_negotiation(request, force=True)
+
+    @extend_schema(
+        summary='Получить фото виньетки входа или регистрации',
+        parameters=[
+            OpenApiParameter('screen', str, OpenApiParameter.PATH, enum=list(AUTH_VIGNETTES)),
+            OpenApiParameter('Cache-Control', str, OpenApiParameter.HEADER, response=[200]),
+            OpenApiParameter('Cross-Origin-Resource-Policy', str, OpenApiParameter.HEADER, response=[200]),
+        ],
+        responses={
+            (200, 'image/webp'): OpenApiTypes.BINARY,
+            404: ErrorResponseSerializer,
+        },
+    )
+    def get(self, request, screen):
+        asset = get_auth_vignette_asset(screen) if screen in AUTH_VIGNETTES else None
+        if asset is None:
+            return Response(
+                {'statusCode': 404, 'error': 'Not Found', 'message': 'Фото виньетки ещё не загружено'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        data = bytes(asset.data)
+        return HttpResponse(data, content_type='image/webp', headers={
+            'Content-Length': str(len(data)),
+            'Cache-Control': 'public, max-age=86400',
+            'Cross-Origin-Resource-Policy': 'cross-origin',
+        })
 
 
 class AuthBackgroundVideoView(APIView):

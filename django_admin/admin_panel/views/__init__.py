@@ -41,6 +41,7 @@ from .admin_views import (
 )
 from .system_views import SystemConfigView, HealthCheckView
 from .media_views import (
+    AuthVignetteView,
     AuthBackgroundVideoView,
     InstructionPdfView,
     MediaAssetDetailView,

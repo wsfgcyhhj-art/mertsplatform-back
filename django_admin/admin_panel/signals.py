@@ -1,4 +1,5 @@
 import logging
+from django.db import transaction
 from django.db.models.signals import pre_save, post_save, post_delete
 from django.dispatch import receiver
 from admin_panel.models import (
@@ -11,6 +12,8 @@ from admin_panel.models import (
     UserAchievement,
     RoleChoices,
     PlatformSetting,
+    AuthVignette,
+    MediaAsset,
 )
 from admin_panel.services.achievement_service import evaluate_user_achievements
 from admin_panel.services.telegram_service import (
@@ -178,6 +181,17 @@ def on_user_post_save(sender, instance: User, created, **kwargs):
 
 @receiver(post_save, sender=PlatformSetting)
 @receiver(post_delete, sender=PlatformSetting)
+@receiver(post_save, sender=AuthVignette)
+@receiver(post_delete, sender=AuthVignette)
 def on_platform_setting_changed(sender, **kwargs):
     from admin_panel.services.settings_service import invalidate_settings_cache
     invalidate_settings_cache()
+    transaction.on_commit(invalidate_settings_cache)
+
+
+@receiver(post_delete, sender=MediaAsset)
+def on_auth_vignette_asset_deleted(sender, instance, **kwargs):
+    from admin_panel.services.media_service import AUTH_VIGNETTE_KIND
+    from admin_panel.services.settings_service import invalidate_settings_cache
+    if instance.kind == AUTH_VIGNETTE_KIND:
+        transaction.on_commit(invalidate_settings_cache)

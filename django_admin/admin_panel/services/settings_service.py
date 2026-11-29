@@ -15,8 +15,14 @@ _DB_UNAVAILABLE_ERRORS = (OperationalError, ProgrammingError, DatabaseOperationF
 logger = logging.getLogger('admin_panel.settings')
 
 SETTINGS_CACHE_KEY = 'platform_settings:all:v1'
-SYSTEM_CONFIG_CACHE_KEY = 'system_config:v2'
+SYSTEM_CONFIG_CACHE_KEY = 'system_config:v3'
 SETTINGS_CACHE_TTL = 300
+
+AUTH_VIGNETTES = {
+    'login': {'title': 'Вход (/auth)', 'quote': 'Продолжайте путь к новым знаниям.'},
+    'register': {'title': 'Регистрация (/register)', 'quote': 'Первый шаг к новым знаниям начинается здесь.'},
+}
+AUTH_VIGNETTE_KEYS = tuple(f'auth_vignette_{screen}' for screen in AUTH_VIGNETTES)
 
 _DEFAULT_SCORE_ADJ_TEMPLATE = (
     "{header}\n\n"
@@ -100,6 +106,14 @@ DEFAULT_SETTINGS = [
         'is_public': False,
         'description': 'Показывать фоновое видео на страницах входа и регистрации',
     },
+    *({
+        'key': f'auth_vignette_{screen}',
+        'value': json.dumps({'asset_id': None, 'quote': vignette['quote']}, ensure_ascii=False),
+        'value_type': 'json',
+        'category': 'branding',
+        'is_public': False,
+        'description': f"Фото и цитата: {vignette['title']}",
+    } for screen, vignette in AUTH_VIGNETTES.items()),
     # --- Геймификация и обучение ---
     {
         'key': 'default_task_points',
@@ -490,7 +504,15 @@ def validate_setting_value(key: str, raw: str, value_type: str, *, is_public: bo
     else:
         parsed = text
 
-    if key == 'default_role':
+    if key in AUTH_VIGNETTE_KEYS:
+        if value_type != 'json' or not isinstance(parsed, dict) or set(parsed) != {'asset_id', 'quote'}:
+            raise ValidationError('Виньетка должна содержать только asset_id и quote в формате JSON.')
+        asset_id = parsed['asset_id']
+        if asset_id is not None and (not isinstance(asset_id, str) or not asset_id.strip() or len(asset_id) > 64):
+            raise ValidationError('Некорректный ID изображения виньетки.')
+        if not isinstance(parsed['quote'], str):
+            raise ValidationError('Цитата должна быть текстом.')
+    elif key == 'default_role':
         role = stripped.upper() or 'STUDENT'
         if role != 'STUDENT':
             raise ValidationError('По соображениям безопасности default_role может быть только STUDENT.')
@@ -577,6 +599,18 @@ def get_setting(key: str, default: Any = None) -> Any:
     if default_item is not None:
         return parse_setting_value(default_item['value'], default_item['value_type'])
     return default
+
+
+def get_auth_vignette(screen: str) -> dict:
+    default_quote = AUTH_VIGNETTES[screen]['quote']
+    value = get_setting(f'auth_vignette_{screen}', {})
+    value = value if isinstance(value, dict) else {}
+    asset_id = value.get('asset_id')
+    quote = value.get('quote')
+    return {
+        'asset_id': asset_id if isinstance(asset_id, str) else None,
+        'quote': quote.strip() if isinstance(quote, str) and quote.strip() else default_quote,
+    }
 
 
 def get_public_settings() -> Dict[str, Any]:
