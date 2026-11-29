@@ -3,7 +3,7 @@ import io
 import json
 from PIL import Image
 from django.test import TransactionTestCase, Client, override_settings
-from django.db import connection
+from django.db import connection, transaction
 from admin_panel.models import (
     User,
     Lesson,
@@ -959,28 +959,24 @@ class AdminSchemaRegressionTests(TransactionTestCase):
         self.assertEqual(login_resp.status_code, 200)
         self.assertEqual(login_resp.json()['user']['groupId'], group.id)
 
-        # Simulate a deleted StudyGroup leaving a dangling group_id in DB
-        with connection.cursor() as cursor:
-            if connection.vendor == 'sqlite':
-                cursor.execute('PRAGMA foreign_keys = OFF')
-            try:
+        # Keep the legacy dangling FK visible to the API until the rollback.
+        with transaction.atomic():
+            with connection.cursor() as cursor:
                 cursor.execute('UPDATE "User" SET group_id = %s WHERE id = %s', ['deleted-group-id', student.id])
-            finally:
-                if connection.vendor == 'sqlite':
-                    cursor.execute('PRAGMA foreign_keys = ON')
 
-        relogin_resp = self.client.post(
-            '/api/v1/auth/login',
-            data=json.dumps({'login': 'dangling_group_user', 'password': 'Strong-Pass-2026!'}),
-            content_type='application/json',
-        )
-        self.assertEqual(relogin_resp.status_code, 200)
-        self.assertIsNone(relogin_resp.json()['user']['groupId'])
+            relogin_resp = self.client.post(
+                '/api/v1/auth/login',
+                data=json.dumps({'login': 'dangling_group_user', 'password': 'Strong-Pass-2026!'}),
+                content_type='application/json',
+            )
+            self.assertEqual(relogin_resp.status_code, 200)
+            self.assertIsNone(relogin_resp.json()['user']['groupId'])
 
-        token = relogin_resp.json()['accessToken']
-        me_resp = self.client.get('/api/v1/users/me', HTTP_AUTHORIZATION=f'Bearer {token}')
-        self.assertEqual(me_resp.status_code, 200)
-        self.assertIsNone(me_resp.json()['user']['groupId'])
+            token = relogin_resp.json()['accessToken']
+            me_resp = self.client.get('/api/v1/users/me', HTTP_AUTHORIZATION=f'Bearer {token}')
+            self.assertEqual(me_resp.status_code, 200)
+            self.assertIsNone(me_resp.json()['user']['groupId'])
+            transaction.set_rollback(True)
 
     def test_avatar_and_banner_upload_return_fresh_user(self):
         student = create_user(login='media_user_payload', role=RoleChoices.STUDENT, has_subscription=True)
@@ -1054,8 +1050,8 @@ class BackendFlexibilityAndBugfixesTests(TransactionTestCase):
         for i in range(12):
             st = create_user(login=f'lb_stud_{i:02d}', name=f'Student {i:02d}', role=RoleChoices.STUDENT, current_month=2)
             students.append(st)
-            # Month 1 scores: v1 overwritten by v2; studio_00 gets 10+i, etc.
-            Submission.objects.create(user=st, task=t1, version=1, status=SubmissionStatusChoices.ACCEPTED, score=1)
+            # A reviewed attempt with a score must not count before acceptance.
+            Submission.objects.create(user=st, task=t1, version=1, status=SubmissionStatusChoices.REVISION, score=1)
             Submission.objects.create(user=st, task=t1, version=2, status=SubmissionStatusChoices.ACCEPTED, score=10 + i)
             # Month 2: reverse order via adjustments
             ScoreAdjustment.objects.create(user=st, admin=mentor, amount=200 - i * 10, reason='M2 Bonus', month=2)

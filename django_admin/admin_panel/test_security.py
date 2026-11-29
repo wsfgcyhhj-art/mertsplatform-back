@@ -542,14 +542,16 @@ class SecurityIntegrationTests(TransactionTestCase):
 
         orphan_user = create_user(login='orphan_user', group_number='js-01')
         _, orphan_refresh, _ = generate_tokens_for_user(orphan_user)
-        with connection.constraint_checks_disabled():
+        # Exercise legacy orphan handling without committing a deferred FK violation.
+        with transaction.atomic():
             with connection.cursor() as cursor:
                 cursor.execute('DELETE FROM "User" WHERE id = %s', [orphan_user.id])
-        res_orphan = client.post(
-            '/api/v1/auth/refresh',
-            data=json.dumps({'refreshToken': orphan_refresh}),
-            content_type='application/json',
-        )
+            res_orphan = client.post(
+                '/api/v1/auth/refresh',
+                data=json.dumps({'refreshToken': orphan_refresh}),
+                content_type='application/json',
+            )
+            transaction.set_rollback(True)
         self.assertEqual(res_orphan.status_code, 401)
         self.assertEqual(res_orphan['Content-Type'], 'application/json')
 

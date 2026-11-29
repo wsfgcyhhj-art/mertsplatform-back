@@ -42,7 +42,7 @@ class ShopTests(TransactionTestCase):
     def test_earned_points_are_separate_from_leaderboard(self, _evaluate):
         task = Task.objects.create(title='ДЗ', topic='Python')
         owner = create_user(login='mentor', role='ADMIN')
-        for version, score, status in ((1, 20, 'ACCEPTED'), (2, 30, 'ACCEPTED'), (3, 0, 'REVISION')):
+        for version, score, status in ((1, 20, 'REVISION'), (2, 30, 'ACCEPTED'), (3, 0, 'REVISION')):
             Submission.objects.create(user=self.student, task=task, version=version, score=score, status=status)
         achievement = Achievement.objects.create(title='Стрик', code='SHOP_TEST', points=15)
         UserAchievement.objects.create(user=self.student, achievement=achievement)
