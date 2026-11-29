@@ -15,7 +15,7 @@ _DB_UNAVAILABLE_ERRORS = (OperationalError, ProgrammingError, DatabaseOperationF
 logger = logging.getLogger('admin_panel.settings')
 
 SETTINGS_CACHE_KEY = 'platform_settings:all:v1'
-SYSTEM_CONFIG_CACHE_KEY = 'system_config:v1'
+SYSTEM_CONFIG_CACHE_KEY = 'system_config:v2'
 SETTINGS_CACHE_TTL = 300
 
 _DEFAULT_SCORE_ADJ_TEMPLATE = (
@@ -91,6 +91,14 @@ DEFAULT_SETTINGS = [
         'category': 'branding',
         'is_public': False,
         'description': 'ID активного MediaAsset (DOCUMENT) с PDF-инструкцией',
+    },
+    {
+        'key': 'auth_background_video_enabled',
+        'value': 'true',
+        'value_type': 'bool',
+        'category': 'branding',
+        'is_public': False,
+        'description': 'Показывать фоновое видео на страницах входа и регистрации',
     },
     # --- Геймификация и обучение ---
     {

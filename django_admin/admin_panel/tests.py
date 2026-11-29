@@ -1439,6 +1439,95 @@ class BackendFlexibilityAndBugfixesTests(TransactionTestCase):
         self.assertIn('PDF', preview_html)
         self.assertNotIn('<img', preview_html)
 
+    def test_auth_background_video_fallback_and_disable(self):
+        from pathlib import Path
+        from unittest.mock import patch
+        from admin_panel.models import PlatformSetting
+        from admin_panel.services.media_service import DEFAULT_AUTH_BACKGROUND_VIDEO_PATH
+
+        url = '/api/v1/media/auth-bg'
+        config_url = '/api/v1/system/config'
+        response = self.client.get(url, HTTP_ACCEPT='video/mp4', HTTP_RANGE='bytes=0-7')
+        self.assertEqual(response.status_code, 206)
+        self.assertEqual(response.content, DEFAULT_AUTH_BACKGROUND_VIDEO_PATH.read_bytes()[:8])
+        self.assertEqual(response.content[4:], b'ftyp')
+        config = self.client.get(config_url, secure=True).json()
+        self.assertEqual(config['platform']['authBackgroundVideoUrl'], 'https://testserver' + url)
+
+        setting = PlatformSetting.objects.get(key='auth_background_video_enabled')
+        setting.value = 'false'
+        setting.save()
+        self.assertIsNone(self.client.get(config_url, secure=True).json()['platform']['authBackgroundVideoUrl'])
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+        setting.value = 'true'
+        setting.save()
+        missing = Path('/nonexistent/auth-background.mp4')
+        with (
+            patch('admin_panel.views.system_views.DEFAULT_AUTH_BACKGROUND_VIDEO_PATH', missing),
+            patch('admin_panel.views.media_views.DEFAULT_AUTH_BACKGROUND_VIDEO_PATH', missing),
+        ):
+            self.assertIsNone(self.client.get(config_url, secure=True).json()['platform']['authBackgroundVideoUrl'])
+            self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_auth_background_video_admin_upload_and_byte_ranges(self):
+        from django.contrib.auth import get_user_model
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from admin_panel.services.media_service import AUTH_BACKGROUND_VIDEO_ID, get_media_limit
+
+        upload_url = '/admin/admin_panel/mediaasset/upload-auth-background-video/'
+        url = '/api/v1/media/auth-bg'
+        mp4 = b'\x00\x00\x00\x10ftypisom\x00\x00\x00\x00'
+        webm = b'\x1a\x45\xdf\xa3webm-test-video'
+        staff = get_user_model().objects.create_user(username='video-staff', is_staff=True)
+        with override_settings(PLATFORM_OWNER_ADMIN_ID=str(self.owner.pk)):
+            self.client.force_login(staff)
+            self.assertEqual(self.client.get(upload_url).status_code, 403)
+            self.client.force_login(self.owner)
+            self.assertContains(self.client.get('/admin/admin_panel/mediaasset/'), 'upload-auth-background-video')
+            self.assertContains(self.client.get(upload_url), 'multipart/form-data')
+            self.assertEqual(self.client.post(upload_url, {
+                'video_file': SimpleUploadedFile('video.mp4', mp4, 'video/mp4'),
+            }).status_code, 302)
+            for data, mime in (
+                (mp4, 'text/html'),
+                (mp4, 'video/webm'),
+                (mp4.ljust(get_media_limit('AUTH_BG_VIDEO') + 1, b'0'), 'video/mp4'),
+            ):
+                with self.subTest(mime=mime, size=len(data)):
+                    response = self.client.post(upload_url, {'video_file': SimpleUploadedFile('bad.mp4', data, mime)})
+                    self.assertTrue(response.context['form'].errors['video_file'])
+                    self.assertEqual(bytes(MediaAsset.objects.get(pk=AUTH_BACKGROUND_VIDEO_ID).data), mp4)
+            self.assertEqual(self.client.post(upload_url, {
+                'video_file': SimpleUploadedFile('video.webm', webm, 'video/webm'),
+            }).status_code, 302)
+
+        self.client.logout()
+        self.assertEqual(MediaAsset.objects.filter(kind='AUTH_BG_VIDEO').count(), 1)
+        response = self.client.get(url, HTTP_ACCEPT='video/webm')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, webm)
+        self.assertEqual(response['Content-Length'], str(len(webm)))
+        for requested, start, end in [
+            ('bytes=0-1', 0, 1),
+            ('bytes=4-', 4, len(webm) - 1),
+            ('bytes=-3', len(webm) - 3, len(webm) - 1),
+            ('bytes=3-900', 3, len(webm) - 1),
+        ]:
+            with self.subTest(requested=requested):
+                response = self.client.get(url, HTTP_RANGE=requested)
+                self.assertEqual(response.status_code, 206)
+                self.assertEqual(response.content, webm[start:end + 1])
+                self.assertEqual(response['Content-Range'], f'bytes {start}-{end}/{len(webm)}')
+                self.assertEqual(response['Content-Length'], str(end - start + 1))
+                self.assertEqual(response['Content-Type'], 'video/webm')
+                self.assertEqual(response['Accept-Ranges'], 'bytes')
+                self.assertEqual(response['Cross-Origin-Resource-Policy'], 'cross-origin')
+                self.assertEqual(response['Cache-Control'], 'public, max-age=86400')
+        response = self.client.get(url, HTTP_RANGE=f'bytes={len(webm)}-')
+        self.assertEqual(response.status_code, 416)
+        self.assertEqual(response['Content-Range'], f'bytes */{len(webm)}')
+
     def test_achievement_admin_creation_validation_recalculate_and_api(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
         from django.db import connection

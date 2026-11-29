@@ -5,13 +5,18 @@ from PIL import Image, ImageOps
 from django.db import transaction
 from admin_panel.models import MediaAsset, PlatformSetting, User
 
-DEFAULT_INSTRUCTION_PDF_PATH = Path(__file__).resolve().parent.parent / 'assets' / 'MertsPlatform_Instruction.pdf'
+ASSETS_DIR = Path(__file__).resolve().parent.parent / 'assets'
+DEFAULT_INSTRUCTION_PDF_PATH = ASSETS_DIR / 'MertsPlatform_Instruction.pdf'
+DEFAULT_AUTH_BACKGROUND_VIDEO_PATH = ASSETS_DIR / 'auth-background.mp4'
+AUTH_BACKGROUND_VIDEO_ID = 'auth-bg'
+AUTH_BACKGROUND_VIDEO_KIND = 'AUTH_BG_VIDEO'
 LIMITS = {
     'AVATAR': 2 * 1024**2,
     'BANNER': 5 * 1024**2,
     'ACHIEVEMENT_ICON': 512 * 1024,
     'GENERAL': 5 * 1024**2,
     'DOCUMENT': 15 * 1024**2,
+    AUTH_BACKGROUND_VIDEO_KIND: 20 * 1024**2,
 }
 FORMATS = {'JPEG', 'PNG', 'WEBP', 'GIF'}
 MAX_PIXELS = 16_000_000
@@ -34,6 +39,18 @@ def read_upload(file, kind):
     if len(data) > limit:
         raise ValueError('Файл превышает допустимый размер.')
     return data
+
+
+def read_auth_background_video(file):
+    mime_type = (file.content_type or '').split(';', 1)[0].strip().lower()
+    signatures = {'video/mp4': (4, b'ftyp'), 'video/webm': (0, b'\x1a\x45\xdf\xa3')}
+    if mime_type not in signatures:
+        raise ValueError('Разрешены только видео MP4 и WebM.')
+    data = read_upload(file, AUTH_BACKGROUND_VIDEO_KIND)
+    offset, signature = signatures[mime_type]
+    if not data.startswith(signature, offset):
+        raise ValueError('Заголовок файла не соответствует заявленному формату видео.')
+    return data, mime_type
 
 
 def validate_image_buffer(buffer, mime_type, kind='GENERAL'):

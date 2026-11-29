@@ -62,7 +62,14 @@ from admin_panel.services.achievement_service import (
     SYSTEM_ACHIEVEMENT_CODES,
     evaluate_user_achievements,
 )
+from admin_panel.services.media_service import (
+    AUTH_BACKGROUND_VIDEO_ID,
+    AUTH_BACKGROUND_VIDEO_KIND,
+    read_auth_background_video,
+)
 from admin_panel.services.settings_service import (
+    SYSTEM_CONFIG_CACHE_KEY,
+    cache_delete_safe,
     ensure_default_settings,
     invalidate_settings_cache,
     validate_telegram_html,
@@ -1814,6 +1821,20 @@ class InstructionPdfUploadForm(forms.Form):
         return uploaded
 
 
+class AuthBackgroundVideoUploadForm(forms.Form):
+    video_file = forms.FileField(
+        label='Фоновое видео',
+        help_text='MP4 или WebM, до 20 МБ.',
+        widget=forms.FileInput(attrs={'accept': 'video/mp4,video/webm'}),
+    )
+
+    def clean_video_file(self):
+        try:
+            return read_auth_background_video(self.cleaned_data['video_file'])
+        except (ValueError, OSError) as error:
+            raise forms.ValidationError(str(error)) from error
+
+
 @admin.register(MediaAsset)
 class MediaAssetAdmin(ModelAdmin):
     list_fullwidth = True
@@ -1822,13 +1843,44 @@ class MediaAssetAdmin(ModelAdmin):
     search_fields = ('id', 'owner_id', 'kind')
     readonly_fields = ('id', 'kind', 'mime_type', 'size_bytes', 'owner_id', 'created_at', 'asset_preview')
     ordering = ('-created_at',)
-    actions_list = ['upload_instruction_pdf']
+    actions_list = ['upload_instruction_pdf', 'upload_auth_background_video']
 
     def has_add_permission(self, request):
         return False
 
     def has_upload_instruction_pdf_permission(self, request):
         return is_admin_owner(request.user)
+
+    def has_upload_auth_background_video_permission(self, request):
+        return is_admin_owner(request.user)
+
+    @unfold_action(
+        description='Загрузить фоновое видео',
+        url_path='upload-auth-background-video',
+        permissions=['upload_auth_background_video'],
+    )
+    def upload_auth_background_video(self, request):
+        if not self.has_upload_auth_background_video_permission(request):
+            raise PermissionDenied('Только владелец может загружать фоновое видео.')
+
+        form = AuthBackgroundVideoUploadForm(request.POST, request.FILES) if request.method == 'POST' else AuthBackgroundVideoUploadForm()
+        changelist_url = reverse('admin:admin_panel_mediaasset_changelist')
+        if request.method == 'POST' and form.is_valid():
+            data, mime_type = form.cleaned_data['video_file']
+            MediaAsset.objects.update_or_create(pk=AUTH_BACKGROUND_VIDEO_ID, defaults={
+                'kind': AUTH_BACKGROUND_VIDEO_KIND, 'mime_type': mime_type,
+                'data': data, 'size_bytes': len(data), 'created_at': timezone.now(),
+            })
+            transaction.on_commit(lambda: cache_delete_safe(SYSTEM_CONFIG_CACHE_KEY))
+            self.message_user(request, 'Фоновое видео обновлено.', level=messages.SUCCESS)
+            return redirect(changelist_url)
+
+        return render(request, 'admin/admin_panel/upload_auth_background_video.html', {
+            **self.admin_site.each_context(request),
+            'title': 'Загрузка / замена фонового видео',
+            'form': form,
+            'changelist_url': changelist_url,
+        })
 
     @unfold_action(
         description='📄 Загрузить PDF-инструкцию',
@@ -1882,6 +1934,8 @@ class MediaAssetAdmin(ModelAdmin):
     def asset_preview(self, obj):
         if not obj or not obj.pk:
             return '—'
+        if obj.kind == AUTH_BACKGROUND_VIDEO_KIND:
+            return 'Видео'
         if obj.kind == 'DOCUMENT' or obj.mime_type == 'application/pdf':
             return format_html(
                 '<div style="width:48px;height:48px;border-radius:10px;background:#09090b;'
@@ -1904,7 +1958,12 @@ class MediaAssetAdmin(ModelAdmin):
 
     @admin.display(description='API URL')
     def api_endpoint(self, obj):
-        path = '/api/v1/media/instruction' if obj.kind == 'DOCUMENT' else f"/api/v1/media/{obj.id}"
+        if obj.kind == AUTH_BACKGROUND_VIDEO_KIND:
+            path = reverse('media-auth-bg')
+        elif obj.kind == 'DOCUMENT':
+            path = '/api/v1/media/instruction'
+        else:
+            path = f"/api/v1/media/{obj.id}"
         return format_html('<code style="font-size:12px;color:#fbbf24;">{}</code>', path)
 
 

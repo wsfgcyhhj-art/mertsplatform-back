@@ -1,14 +1,17 @@
 import time
 from django.db import connection
+from django.urls import reverse
 from rest_framework import serializers, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, OpenApiParameter
+from admin_panel.models import MediaAsset
 from admin_panel.serializers import (
     EmptyRequestSerializer,
     MediaPresetsCatalogResponseSerializer,
 )
 from admin_panel.services.media_presets import get_all_media_presets_catalog
+from admin_panel.services.media_service import AUTH_BACKGROUND_VIDEO_ID, DEFAULT_AUTH_BACKGROUND_VIDEO_PATH
 from admin_panel.services.settings_service import (
     DEFAULT_SETTINGS_MAP,
     SETTINGS_CACHE_TTL,
@@ -50,6 +53,9 @@ class SystemPlatformInfoSerializer(serializers.Serializer):
     frontendUrl = serializers.CharField()
     supportUrl = serializers.CharField()
     instructionPdfUrl = serializers.CharField()
+    authBackgroundVideoUrl = serializers.URLField(
+        allow_null=True, help_text='URL видео для входа и регистрации. Null, если видео отключено или отсутствует.',
+    )
     welcomeTitle = serializers.CharField()
     welcomeText = serializers.CharField()
 
@@ -147,6 +153,12 @@ class SystemConfigView(APIView):
         bot_username = get_bot_username()
         avatar_max_mb = max(1, int(cfg.get('avatar_max_mb', 2) or 2))
         banner_max_mb = max(1, int(cfg.get('banner_max_mb', 5) or 5))
+        auth_video_url = None
+        if cfg.get('auth_background_video_enabled', True) and (
+            DEFAULT_AUTH_BACKGROUND_VIDEO_PATH.is_file()
+            or MediaAsset.objects.filter(pk=AUTH_BACKGROUND_VIDEO_ID).exists()
+        ):
+            auth_video_url = request.build_absolute_uri(reverse('media-auth-bg'))
 
         payload = {
             "platform": {
@@ -155,6 +167,7 @@ class SystemConfigView(APIView):
                 "frontendUrl": get_frontend_url(),
                 "supportUrl": cfg.get('support_url') or f"https://t.me/{bot_username}",
                 "instructionPdfUrl": cfg.get('instruction_pdf_url') or DEFAULT_SETTINGS_MAP['instruction_pdf_url']['value'],
+                "authBackgroundVideoUrl": auth_video_url,
                 "welcomeTitle": cfg.get('welcome_title') or "",
                 "welcomeText": cfg.get('welcome_text') or "",
             },

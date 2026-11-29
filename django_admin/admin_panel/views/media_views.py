@@ -13,6 +13,8 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiResponse
 from admin_panel.models import MediaAsset
 from admin_panel.services.media_service import (
+    AUTH_BACKGROUND_VIDEO_ID,
+    DEFAULT_AUTH_BACKGROUND_VIDEO_PATH,
     DEFAULT_INSTRUCTION_PDF_PATH,
     get_active_instruction_pdf_asset,
 )
@@ -21,6 +23,7 @@ from admin_panel.services.media_presets import (
     find_preset_avatar,
     get_all_media_presets_catalog,
 )
+from admin_panel.services.settings_service import get_setting
 from admin_panel.achievement_icons import find_preset_icon
 
 
@@ -192,3 +195,67 @@ class InstructionPdfView(APIView):
         response['X-Content-Type-Options'] = 'nosniff'
         response['Cross-Origin-Resource-Policy'] = 'cross-origin'
         return response
+
+
+class AuthBackgroundVideoView(APIView):
+    serializer_class = EmptyRequestSerializer
+    authentication_classes = ()
+    permission_classes = [AllowAny]
+
+    def perform_content_negotiation(self, request, force=False):
+        # HttpResponse sets the video MIME type independently of the renderer.
+        return super().perform_content_negotiation(request, force=True)
+
+    @extend_schema(
+        summary="Получить фоновое видео для входа и регистрации",
+        description="Возвращает видео из Django Admin или встроенный MP4. Поддерживает один байтовый диапазон.",
+        parameters=[
+            OpenApiParameter('Range', str, OpenApiParameter.HEADER, description='Например, bytes=0-1 или bytes=-1024.'),
+            OpenApiParameter('Accept-Ranges', str, OpenApiParameter.HEADER, response=[200, 206, 416], enum=['bytes']),
+            OpenApiParameter('Content-Range', str, OpenApiParameter.HEADER, response=[206, 416]),
+            OpenApiParameter('Cache-Control', str, OpenApiParameter.HEADER, response=[200, 206]),
+            OpenApiParameter('Cross-Origin-Resource-Policy', str, OpenApiParameter.HEADER, response=[200, 206]),
+        ],
+        responses={
+            (200, 'video/mp4'): OpenApiTypes.BINARY,
+            (200, 'video/webm'): OpenApiTypes.BINARY,
+            (206, 'video/mp4'): OpenApiTypes.BINARY,
+            (206, 'video/webm'): OpenApiTypes.BINARY,
+            404: OpenApiResponse(response=ErrorResponseSerializer, description='Видео отключено или отсутствует.'),
+            416: OpenApiResponse(description='Байтовый диапазон невыполним.'),
+        },
+    )
+    def get(self, request):
+        enabled = get_setting('auth_background_video_enabled', True)
+        asset = MediaAsset.objects.filter(pk=AUTH_BACKGROUND_VIDEO_ID).first() if enabled else None
+        if asset is not None:
+            data, mime_type = asset.data, asset.mime_type
+        elif enabled and DEFAULT_AUTH_BACKGROUND_VIDEO_PATH.is_file():
+            data, mime_type = DEFAULT_AUTH_BACKGROUND_VIDEO_PATH.read_bytes(), 'video/mp4'
+        else:
+            return Response(
+                {'statusCode': 404, 'error': 'Not Found', 'message': 'Фоновое видео недоступно'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        size = len(data)
+        headers = {
+            'Accept-Ranges': 'bytes',
+            'Cache-Control': 'public, max-age=86400',
+            'Cross-Origin-Resource-Policy': 'cross-origin',
+        }
+        byte_range = re.fullmatch(r'bytes=([0-9]{0,20})-([0-9]{0,20})', request.headers.get('Range', '').strip(), re.I)
+        if request.method == 'GET' and byte_range and 'If-Range' not in request.headers:
+            first, last = byte_range.groups()
+            start = int(first) if first else max(0, size - int(last or 0))
+            end = min(size - 1, int(last)) if first and last else size - 1
+            if start > end:
+                return HttpResponse(status=416, headers={
+                    'Accept-Ranges': 'bytes', 'Content-Range': f'bytes */{size}', 'Content-Length': '0',
+                })
+            headers['Content-Range'] = f'bytes {start}-{end}/{size}'
+            headers['Content-Length'] = str(end - start + 1)
+            return HttpResponse(data[start:end + 1], status=206, content_type=mime_type, headers=headers)
+
+        headers['Content-Length'] = str(size)
+        return HttpResponse(data, content_type=mime_type, headers=headers)
