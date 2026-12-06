@@ -1510,6 +1510,82 @@ class BackendFlexibilityAndBugfixesTests(TransactionTestCase):
         self.assertIn('PDF', preview_html)
         self.assertNotIn('<img', preview_html)
 
+    def test_auth_vignette_items_upload_and_visibility(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from admin_panel.models import AuthVignetteItem
+
+        def upload(color):
+            raw = io.BytesIO()
+            Image.new('RGB', (900, 1200), color).save(raw, format='PNG')
+            return SimpleUploadedFile('portrait.png', raw.getvalue(), 'image/png')
+
+        base = '/admin/admin_panel/authvignetteitem/'
+        with override_settings(PLATFORM_OWNER_ADMIN_ID=str(self.owner.pk)):
+            self.client.force_login(self.owner)
+            self.assertEqual(self.client.post(base + 'add/', {
+                'screen': 'BOTH', 'quote': 'Общая цитата', 'is_active': 'on', 'photo': upload('navy'),
+            }).status_code, 302)
+            item = AuthVignetteItem.objects.get()
+            self.assertContains(self.client.get(base), '/api/v1/media/' + item.media_asset_id)
+            first_asset = item.media_asset_id
+            detail = base + item.pk + '/change/'
+            self.assertEqual(self.client.post(detail, {
+                'screen': 'BOTH', 'quote': 'Обновлённая цитата', 'is_active': 'on', 'photo': upload('red'),
+            }).status_code, 302)
+            item.refresh_from_db()
+            self.assertFalse(MediaAsset.objects.filter(pk=first_asset).exists())
+            listing = self.client.get(base)
+            prefix = listing.context['cl'].formset.prefix
+            self.assertEqual(self.client.post(base, {
+                '_save': '1', f'{prefix}-TOTAL_FORMS': '1', f'{prefix}-INITIAL_FORMS': '1',
+                f'{prefix}-0-id': item.pk,
+            }).status_code, 302)
+            item.refresh_from_db()
+            self.assertFalse(item.is_active)
+            item.is_active = True
+            item.save(update_fields=['is_active'])
+
+        self.client.logout()
+        AuthVignetteItem.objects.create(quote='Только регистрация')
+        AuthVignetteItem.objects.create(screen='LOGIN', quote='Не показывать', is_active=False)
+        platform = self.client.get('/api/v1/system/config').json()['platform']
+        self.assertIn('authVignette', platform)
+        cards = platform['authVignettes']
+        self.assertEqual([card['quote'] for card in cards['register']], ['Обновлённая цитата', 'Только регистрация'])
+        self.assertEqual(cards['login'], cards['register'][:1])
+        self.assertIsNone(cards['register'][1]['imageUrl'])
+        self.assertIn(item.media_asset_id, cards['login'][0]['imageUrl'])
+        endpoint = f'/api/v1/media/auth-vignettes/{item.pk}'
+        image = self.client.get(endpoint)
+        self.assertEqual(image.status_code, 200)
+        self.assertEqual(image['Content-Type'], 'image/webp')
+        self.assertEqual(image['Cache-Control'], 'public, max-age=86400')
+        self.assertEqual(image['Cross-Origin-Resource-Policy'], 'cross-origin')
+        self.assertEqual(self.client.get('/api/v1/media/auth-vignettes/' + cards['register'][1]['id']).status_code, 404)
+        item.is_active = False
+        item.save(update_fields=['is_active'])
+        self.assertEqual(self.client.get(endpoint).status_code, 404)
+        self.assertEqual(self.client.get('/api/v1/system/config').json()['platform']['authVignettes']['login'], [])
+
+    def test_auth_vignette_migration_preserves_quotes_and_assets(self):
+        from importlib import import_module
+        from django.apps import apps
+        from admin_panel.models import AuthVignetteItem
+        from admin_panel.services.media_service import save_auth_vignette
+
+        photo = io.BytesIO()
+        Image.new('RGB', (90, 120), 'navy').save(photo, format='PNG')
+        login = save_auth_vignette('login', 'Старая цитата входа', image=(photo.getvalue(), 'image/png'))
+        save_auth_vignette('register', 'Старая цитата регистрации')
+        migration = import_module('admin_panel.migrations.0005_authvignetteitem')
+        with connection.schema_editor() as editor:
+            migration.copy_vignettes(apps, editor)
+        saved = {item.screen: item for item in AuthVignetteItem.objects.all()}
+        self.assertEqual(saved['LOGIN'].quote, 'Старая цитата входа')
+        self.assertEqual(saved['LOGIN'].media_asset_id, json.loads(login.value)['asset_id'])
+        self.assertEqual(saved['REGISTER'].quote, 'Старая цитата регистрации')
+        self.assertIsNone(saved['REGISTER'].media_asset_id)
+
     def test_auth_vignette_defaults_and_missing_images(self):
         from admin_panel.models import AuthVignette
         from admin_panel.services.settings_service import AUTH_VIGNETTES, AUTH_VIGNETTE_KEYS

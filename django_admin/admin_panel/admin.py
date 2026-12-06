@@ -48,6 +48,7 @@ from .models import (
     MediaAsset,
     PlatformSetting,
     AuthVignette,
+    AuthVignetteItem,
     RoleChoices,
     SubmissionStatusChoices,
     TriggerTypeChoices,
@@ -2064,7 +2065,7 @@ class PlatformSettingAdmin(ModelAdmin):
         self.message_user(request, 'Кеш настроек и публичного конфига очищен.', level=messages.SUCCESS)
 
 
-class AuthVignetteAdminForm(forms.ModelForm):
+class AuthVignettePhotoForm(forms.ModelForm):
     photo = forms.FileField(
         label='Фото', required=False,
         help_text='JPEG, PNG или WebP до 10 МБ. Вписывается в 900×1200 без обрезки и увеличения.',
@@ -2075,15 +2076,6 @@ class AuthVignetteAdminForm(forms.ModelForm):
         help_text='Без подписи автора. Пустое поле заменяется дефолтной цитатой.',
         widget=forms.Textarea(attrs={'rows': 4}),
     )
-
-    class Meta:
-        model = AuthVignette
-        fields = ('photo', 'quote')
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        value = parse_setting_value(self.instance.value, 'json')
-        self.fields['quote'].initial = value.get('quote', '') if isinstance(value, dict) else ''
 
     def clean_photo(self):
         from .services.media_service import AUTH_VIGNETTE_KIND, read_upload, validate_image_buffer
@@ -2099,6 +2091,17 @@ class AuthVignetteAdminForm(forms.ModelForm):
             finally:
                 uploaded.seek(0)
         return uploaded
+
+
+class AuthVignetteAdminForm(AuthVignettePhotoForm):
+    class Meta:
+        model = AuthVignette
+        fields = ('photo', 'quote')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        value = parse_setting_value(self.instance.value, 'json')
+        self.fields['quote'].initial = value.get('quote', '') if isinstance(value, dict) else ''
 
 
 @admin.register(AuthVignette)
@@ -2157,6 +2160,57 @@ class AuthVignetteAdmin(ModelAdmin):
             image=form._validated_photo,
         )
         obj.value, obj.updated_at = saved.value, saved.updated_at
+
+
+class AuthVignetteItemForm(AuthVignettePhotoForm):
+    class Meta:
+        model = AuthVignetteItem
+        fields = ('screen', 'photo', 'quote', 'is_active')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['quote'].help_text = 'Текст без подписи автора.'
+
+
+@admin.register(AuthVignetteItem)
+class AuthVignetteItemAdmin(ModelAdmin):
+    form = AuthVignetteItemForm
+    fields = ('screen', 'image_preview', 'photo', 'quote', 'is_active')
+    readonly_fields = ('image_preview',)
+    list_display = ('screen', 'image_preview', 'quote', 'is_active')
+    list_filter = ('screen', 'is_active')
+    list_editable = ('is_active',)
+
+    def has_module_permission(self, request):
+        return is_admin_owner(request.user)
+
+    def has_view_permission(self, request, obj=None):
+        return is_admin_owner(request.user)
+
+    has_change_permission = has_view_permission
+    has_delete_permission = has_view_permission
+    has_add_permission = has_module_permission
+
+    @admin.display(description='Фото')
+    def image_preview(self, obj):
+        if not obj.media_asset_id:
+            return 'Фото ещё не загружено'
+        return format_html(
+            '<img src="{}" alt="" loading="lazy" style="max-width:90px;max-height:120px;object-fit:contain;" />',
+            reverse('media-detail', args=[obj.media_asset_id]),
+        )
+
+    @transaction.atomic
+    def save_model(self, request, obj, form, change):
+        from .services.media_service import AUTH_VIGNETTE_KIND, delete_unused_vignette_asset, save_optimized_media_asset
+        old_id = None
+        if change:
+            old_id = AuthVignetteItem.objects.select_for_update().values_list('media_asset_id', flat=True).get(pk=obj.pk)
+        photo = getattr(form, '_validated_photo', None)
+        obj.media_asset_id = save_optimized_media_asset(*photo, kind=AUTH_VIGNETTE_KIND)['id'] if photo else old_id
+        super().save_model(request, obj, form, change)
+        if photo and old_id and old_id != obj.media_asset_id:
+            delete_unused_vignette_asset(old_id)
 
 
 from admin_panel.models import TelegramOutbox

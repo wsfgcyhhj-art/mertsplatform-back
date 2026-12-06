@@ -13,6 +13,7 @@ from admin_panel.models import (
     RoleChoices,
     PlatformSetting,
     AuthVignette,
+    AuthVignetteItem,
     MediaAsset,
 )
 from admin_panel.services.achievement_service import evaluate_user_achievements
@@ -181,6 +182,8 @@ def on_user_post_save(sender, instance: User, created, **kwargs):
 
 @receiver(post_save, sender=PlatformSetting)
 @receiver(post_delete, sender=PlatformSetting)
+@receiver(post_save, sender=AuthVignetteItem)
+@receiver(post_delete, sender=AuthVignetteItem)
 @receiver(post_save, sender=AuthVignette)
 @receiver(post_delete, sender=AuthVignette)
 def on_platform_setting_changed(sender, **kwargs):

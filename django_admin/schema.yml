@@ -937,6 +937,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/v1/media/auth-vignettes/{item_id}:
+    get:
+      operationId: v1_media_auth_vignettes_retrieve
+      summary: Получить фото карточки виньетки
+      parameters:
+      - in: path
+        name: item_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Cross-Origin-Resource-Policy:
+              schema:
+                type: string
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/media/instruction:
     get:
       operationId: v1_media_instruction_retrieve
@@ -2341,6 +2376,35 @@ components:
       required:
       - login
       - register
+    AuthVignetteItem:
+      type: object
+      properties:
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+        quote:
+          type: string
+        id:
+          type: string
+      required:
+      - id
+      - imageUrl
+      - quote
+    AuthVignetteItems:
+      type: object
+      properties:
+        login:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthVignetteItem'
+        register:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthVignetteItem'
+      required:
+      - login
+      - register
     AuthVignetteScreen:
       type: object
       properties:
@@ -3674,6 +3738,8 @@ components:
             или отсутствует.
         authVignette:
           $ref: '#/components/schemas/AuthVignetteConfig'
+        authVignettes:
+          $ref: '#/components/schemas/AuthVignetteItems'
         welcomeTitle:
           type: string
         welcomeText:
@@ -3682,6 +3748,7 @@ components:
       - apiVersion
       - authBackgroundVideoUrl
       - authVignette
+      - authVignettes
       - frontendUrl
       - instructionPdfUrl
       - name

@@ -198,6 +198,20 @@ class InstructionPdfView(APIView):
         return response
 
 
+def auth_vignette_image_response(asset):
+    if asset is None:
+        return Response(
+            {'statusCode': 404, 'error': 'Not Found', 'message': 'Фото виньетки ещё не загружено'},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+    data = bytes(asset.data)
+    return HttpResponse(data, content_type='image/webp', headers={
+        'Content-Length': str(len(data)),
+        'Cache-Control': 'public, max-age=86400',
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+    })
+
+
 class AuthVignetteView(APIView):
     serializer_class = EmptyRequestSerializer
     authentication_classes = ()
@@ -220,17 +234,27 @@ class AuthVignetteView(APIView):
     )
     def get(self, request, screen):
         asset = get_auth_vignette_asset(screen) if screen in AUTH_VIGNETTES else None
-        if asset is None:
-            return Response(
-                {'statusCode': 404, 'error': 'Not Found', 'message': 'Фото виньетки ещё не загружено'},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        data = bytes(asset.data)
-        return HttpResponse(data, content_type='image/webp', headers={
-            'Content-Length': str(len(data)),
-            'Cache-Control': 'public, max-age=86400',
-            'Cross-Origin-Resource-Policy': 'cross-origin',
-        })
+        return auth_vignette_image_response(asset)
+
+
+class AuthVignetteItemView(AuthVignetteView):
+    @extend_schema(
+        summary='Получить фото карточки виньетки',
+        parameters=[
+            OpenApiParameter('item_id', str, OpenApiParameter.PATH),
+            OpenApiParameter('Cache-Control', str, OpenApiParameter.HEADER, response=[200]),
+            OpenApiParameter('Cross-Origin-Resource-Policy', str, OpenApiParameter.HEADER, response=[200]),
+        ],
+        responses={(200, 'image/webp'): OpenApiTypes.BINARY, 404: ErrorResponseSerializer},
+    )
+    def get(self, request, item_id):
+        from admin_panel.services.media_service import AUTH_VIGNETTE_KIND
+
+        asset = MediaAsset.objects.filter(
+            authvignetteitem__pk=item_id, authvignetteitem__is_active=True,
+            kind=AUTH_VIGNETTE_KIND, mime_type='image/webp',
+        ).first()
+        return auth_vignette_image_response(asset)
 
 
 class AuthBackgroundVideoView(APIView):

@@ -166,9 +166,8 @@ def get_auth_vignette_asset(screen, *, defer_data=False):
 @transaction.atomic
 def save_auth_vignette(screen, quote, *, image=None):
     import json
-    from admin_panel.models import Achievement, ShopProduct
     from admin_panel.services.settings_service import (
-        AUTH_VIGNETTES, AUTH_VIGNETTE_KEYS, ensure_default_settings,
+        AUTH_VIGNETTES, ensure_default_settings,
         parse_setting_value,
     )
 
@@ -185,16 +184,28 @@ def save_auth_vignette(screen, quote, *, image=None):
     setting.save(update_fields=['value', 'updated_at'])
 
     if image is not None and old_id and old_id != asset_id:
-        values = PlatformSetting.objects.filter(key__in=AUTH_VIGNETTE_KEYS).values_list('value', flat=True)
-        shared = any(
-            isinstance(value, dict) and value.get('asset_id') == old_id
-            for value in (parse_setting_value(raw, 'json') for raw in values)
-        )
-        old_url = f'/api/v1/media/{old_id}'
-        if not shared and not (
-            User.objects.filter(Q(avatar_url__contains=old_url) | Q(banner_url__contains=old_url)).exists()
-            or Achievement.objects.filter(icon_url__contains=old_url).exists()
-            or ShopProduct.objects.filter(image_url__contains=old_url).exists()
-        ):
-            MediaAsset.objects.filter(pk=old_id, kind=AUTH_VIGNETTE_KIND).delete()
+        delete_unused_vignette_asset(old_id)
     return setting
+
+
+def delete_unused_vignette_asset(asset_id):
+    from admin_panel.models import Achievement, AuthVignetteItem, ShopProduct
+    from admin_panel.services.settings_service import AUTH_VIGNETTE_KEYS, parse_setting_value
+
+    candidates = MediaAsset.objects.filter(pk=asset_id, kind=AUTH_VIGNETTE_KIND)
+    if not candidates.select_for_update().exists():
+        return
+    if AuthVignetteItem.objects.filter(media_asset_id=asset_id).exists():
+        return
+    values = PlatformSetting.objects.filter(key__in=AUTH_VIGNETTE_KEYS).values_list('value', flat=True)
+    for raw in values:
+        value = parse_setting_value(raw, 'json')
+        if isinstance(value, dict) and value.get('asset_id') == asset_id:
+            return
+    old_url = f'/api/v1/media/{asset_id}'
+    if not (
+        User.objects.filter(Q(avatar_url__contains=old_url) | Q(banner_url__contains=old_url)).exists()
+        or Achievement.objects.filter(icon_url__contains=old_url).exists()
+        or ShopProduct.objects.filter(image_url__contains=old_url).exists()
+    ):
+        candidates.delete()

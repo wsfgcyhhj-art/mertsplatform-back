@@ -753,3 +753,22 @@ class AuthVignette(PlatformSetting):
         proxy = True
         verbose_name = 'Виньетка входа / регистрации'
         verbose_name_plural = 'Виньетки (Вход / Регистрация)'
+
+
+class AuthVignetteItem(models.Model):
+    class Screen(models.TextChoices):
+        REGISTER = 'REGISTER', 'Регистрация'
+        LOGIN = 'LOGIN', 'Вход'
+        BOTH = 'BOTH', 'Оба экрана'
+
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    screen = models.CharField('Экран', max_length=8, choices=Screen.choices, default=Screen.REGISTER)
+    # MediaAsset is bootstrapped separately from Django migrations.
+    media_asset = models.ForeignKey(MediaAsset, on_delete=models.SET_NULL, null=True, blank=True, db_constraint=False)
+    quote = models.TextField('Цитата', blank=True)
+    is_active = models.BooleanField('Активна', default=True)
+
+    class Meta:
+        ordering = ('screen', 'id')
+        verbose_name = 'Карточка виньетки'
+        verbose_name_plural = 'Виньетки (Вход / Регистрация)'

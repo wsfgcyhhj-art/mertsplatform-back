@@ -5,7 +5,7 @@ from rest_framework import serializers, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, OpenApiParameter
-from admin_panel.models import MediaAsset
+from admin_panel.models import AuthVignetteItem, MediaAsset
 from admin_panel.serializers import (
     EmptyRequestSerializer,
     MediaPresetsCatalogResponseSerializer,
@@ -13,6 +13,7 @@ from admin_panel.serializers import (
 from admin_panel.services.media_presets import get_all_media_presets_catalog
 from admin_panel.services.media_service import (
     AUTH_BACKGROUND_VIDEO_ID,
+    AUTH_VIGNETTE_KIND,
     DEFAULT_AUTH_BACKGROUND_VIDEO_PATH,
     get_auth_vignette_asset,
 )
@@ -63,6 +64,15 @@ class AuthVignetteConfigSerializer(serializers.Serializer):
     register = AuthVignetteScreenSerializer()
 
 
+class AuthVignetteItemSerializer(AuthVignetteScreenSerializer):
+    id = serializers.CharField()
+
+
+class AuthVignetteItemsSerializer(serializers.Serializer):
+    login = AuthVignetteItemSerializer(many=True)
+    register = AuthVignetteItemSerializer(many=True)
+
+
 class SystemPlatformInfoSerializer(serializers.Serializer):
     name = serializers.CharField()
     apiVersion = serializers.CharField()
@@ -73,6 +83,7 @@ class SystemPlatformInfoSerializer(serializers.Serializer):
         allow_null=True, help_text='URL видео для входа и регистрации. Null, если видео отключено или отсутствует.',
     )
     authVignette = AuthVignetteConfigSerializer()
+    authVignettes = AuthVignetteItemsSerializer()
     welcomeTitle = serializers.CharField()
     welcomeText = serializers.CharField()
 
@@ -162,7 +173,9 @@ class SystemConfigView(APIView):
         origin = f"{request.scheme}://{request.get_host()}"
         cached_bucket = cache_get_safe(SYSTEM_CONFIG_CACHE_KEY)
         if isinstance(cached_bucket, dict) and origin in cached_bucket:
-            return Response(cached_bucket[origin])
+            cached_config = cached_bucket[origin]
+            if "authVignettes" in cached_config["platform"]:
+                return Response(cached_config)
 
         cfg = get_all_settings()
         public_cfg = get_public_settings()
@@ -185,6 +198,19 @@ class SystemConfigView(APIView):
                 'quote': get_auth_vignette(screen)['quote'] if asset else default['quote'],
             }
 
+        vignette_items = {'login': [], 'register': []}
+        for item in AuthVignetteItem.objects.filter(is_active=True).values(
+            'id', 'screen', 'quote', 'media_asset_id', 'media_asset__kind', 'media_asset__mime_type',
+        ):
+            image_url = None
+            if item['media_asset__kind'] == AUTH_VIGNETTE_KIND and item['media_asset__mime_type'] == 'image/webp':
+                path = reverse('media-auth-vignette-item', kwargs={'item_id': item['id']})
+                image_url = request.build_absolute_uri(f"{path}?v={item['media_asset_id']}")
+            card = {'id': item['id'], 'quote': item['quote'], 'imageUrl': image_url}
+            for screen, cards in vignette_items.items():
+                if item['screen'] in (screen.upper(), AuthVignetteItem.Screen.BOTH):
+                    cards.append(card)
+
         payload = {
             "platform": {
                 "name": cfg.get('platform_name') or "MertsPlatform",
@@ -194,6 +220,7 @@ class SystemConfigView(APIView):
                 "instructionPdfUrl": cfg.get('instruction_pdf_url') or DEFAULT_SETTINGS_MAP['instruction_pdf_url']['value'],
                 "authBackgroundVideoUrl": auth_video_url,
                 "authVignette": auth_vignette,
+                "authVignettes": vignette_items,
                 "welcomeTitle": cfg.get('welcome_title') or "",
                 "welcomeText": cfg.get('welcome_text') or "",
             },
