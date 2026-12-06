@@ -42,7 +42,9 @@ def create_missing(model, rows):
     missing = [row for row in rows if row.pk not in existing]
     if missing:
         # Bulk inserts bypass save signals, including all Telegram and AI queue producers.
-        model.objects.bulk_create(missing)
+        # Migrated PostgreSQL tables use native enums that reject Django's varchar[] UNNEST.
+        batch_size = 1 if model in (User, Submission) else None
+        model.objects.bulk_create(missing, batch_size=batch_size)
     return len(missing)
 
 

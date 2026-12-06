@@ -1,8 +1,10 @@
 from collections import Counter
 from io import StringIO
+from unittest import skipUnless
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db import connection, transaction
 from django.test import TransactionTestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -80,3 +82,22 @@ class SeedDemoDataTests(TransactionTestCase):
 
         for model in (User, StudyGroup, Lesson, Task, Submission, ShopOrder, TelegramOutbox):
             self.assertFalse(model.objects.exists(), model.__name__)
+
+    @skipUnless(connection.vendor == 'postgresql', 'PostgreSQL native enum compatibility')
+    def test_supports_legacy_postgres_enum_columns(self):
+        with transaction.atomic():
+            call_command('install_security', stdout=StringIO())
+            with connection.cursor() as cursor:
+                cursor.execute('DROP INDEX submission_active_unique, submission_accepted_unique')
+                cursor.execute("CREATE TYPE seed_test_role AS ENUM ('ADMIN', 'STUDENT')")
+                cursor.execute("CREATE TYPE seed_test_status AS ENUM ('SENT', 'IN_REVIEW', 'REVISION', 'ACCEPTED')")
+                cursor.execute('ALTER TABLE "User" ALTER COLUMN role TYPE seed_test_role USING role::seed_test_role')
+                cursor.execute('ALTER TABLE "Submission" ALTER COLUMN status TYPE seed_test_status '
+                               'USING status::seed_test_status')
+            call_command('install_security', stdout=StringIO())
+
+            call_command('seed_demo_data', stdout=StringIO())
+            self.assertEqual(User.objects.filter(role='STUDENT').count(), 12)
+            self.assertEqual(Submission.objects.filter(status='ACCEPTED').count(), 16)
+            self.assertFalse(TelegramOutbox.objects.exists())
+            transaction.set_rollback(True)
