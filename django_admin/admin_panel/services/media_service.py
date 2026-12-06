@@ -75,16 +75,19 @@ def validate_image_buffer(buffer, mime_type, kind='GENERAL'):
                 source.verify()
             with Image.open(io.BytesIO(buffer)) as source:
                 image = ImageOps.exif_transpose(source).convert('RGBA')
+                size = {
+                    'AVATAR': (256, 256), 'BANNER': (1600, 400),
+                    'ACHIEVEMENT_ICON': (128, 128), AUTH_VIGNETTE_KIND: (900, 1200),
+                }.get(kind, (1200, 1200))
+                if (source.format == 'WEBP' and source.getexif().get(274, 1) == 1
+                        and image.width <= size[0] and image.height <= size[1]):
+                    return bytes(buffer)
                 if kind in ('AVATAR', 'BANNER'):
-                    image = ImageOps.fit(image, (256, 256) if kind == 'AVATAR' else (1600, 400), method=Image.Resampling.LANCZOS)
-                elif kind == 'ACHIEVEMENT_ICON':
-                    image.thumbnail((128, 128))
-                elif kind == AUTH_VIGNETTE_KIND:
-                    image.thumbnail((900, 1200), resample=Image.Resampling.LANCZOS)
+                    image = ImageOps.fit(image, size, method=Image.Resampling.LANCZOS)
                 else:
-                    image.thumbnail((1200, 1200))
+                    image.thumbnail(size, resample=Image.Resampling.LANCZOS)
                 output = io.BytesIO()
-                image.save(output, format='WEBP', quality=85)
+                image.save(output, format='WEBP', lossless=True, quality=100, method=6)
                 return output.getvalue()
     except (OSError, SyntaxError, Image.DecompressionBombWarning, Image.DecompressionBombError) as exc:
         raise ValueError('Не удалось прочитать безопасное растровое изображение.') from exc

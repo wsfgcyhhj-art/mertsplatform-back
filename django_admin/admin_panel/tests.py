@@ -35,6 +35,75 @@ class MertsPlatformFullAPITestCase(TransactionTestCase):
         self.client = Client()
         ensure_default_achievements()
 
+    def test_media_lossless_webp_pixels_and_resize(self):
+        from PIL import ImageOps
+        from admin_panel.services.media_service import validate_image_buffer
+
+        for kind, size in [('AVATAR', (256, 256)), ('BANNER', (1600, 400)),
+                           ('ACHIEVEMENT_ICON', (128, 128)), ('AUTH_VIGNETTE', (900, 1200)),
+                           ('GENERAL', (1200, 1200))]:
+            with self.subTest(kind=kind):
+                image = Image.new('RGBA', (37, 53))
+                image.putdata([((i * 17) % 256, (i * 31) % 256, (i * 7) % 256, 128 + i % 128)
+                               for i in range(37 * 53)])
+                source = io.BytesIO()
+                image.save(source, format='PNG')
+                payload = validate_image_buffer(source.getvalue(), 'image/png', kind)
+                if kind in ('AVATAR', 'BANNER'):
+                    expected = ImageOps.fit(image, size, method=Image.Resampling.LANCZOS)
+                else:
+                    expected = image
+                with Image.open(io.BytesIO(payload)) as result:
+                    self.assertEqual(result.format, 'WEBP')
+                    self.assertEqual(result.size, expected.size)
+                    self.assertEqual(result.convert('RGBA').tobytes(), expected.tobytes())
+                self.assertIn(b'VP8L', payload)
+
+    def test_media_webp_preserves_bytes_only_without_transform(self):
+        from admin_panel.services.media_service import validate_image_buffer
+
+        for kind in ('AVATAR', 'BANNER', 'ACHIEVEMENT_ICON', 'AUTH_VIGNETTE', 'GENERAL'):
+            for lossless in (False, True):
+                with self.subTest(kind=kind, lossless=lossless):
+                    source = io.BytesIO()
+                    Image.new('RGBA', (30, 40), (17, 81, 203, 127)).save(
+                        source, format='WEBP', lossless=lossless, quality=73)
+                    self.assertEqual(validate_image_buffer(source.getvalue(), 'image/webp', kind), source.getvalue())
+        for kind, size in [('AVATAR', (256, 256)), ('BANNER', (1600, 400)),
+                           ('ACHIEVEMENT_ICON', (128, 128)), ('AUTH_VIGNETTE', (900, 1200)),
+                           ('GENERAL', (1200, 1200))]:
+            with self.subTest(resize=kind):
+                source = io.BytesIO()
+                Image.new('RGB', (1800, 1500), (17, 81, 203)).save(source, format='WEBP')
+                payload = validate_image_buffer(source.getvalue(), 'image/webp', kind)
+                self.assertNotEqual(payload, source.getvalue())
+                self.assertIn(b'VP8L', payload)
+                with Image.open(io.BytesIO(payload)) as result:
+                    self.assertLessEqual(result.width, size[0])
+                    self.assertLessEqual(result.height, size[1])
+        source = io.BytesIO()
+        exif = Image.Exif()
+        exif[274] = 6
+        Image.new('RGB', (30, 40), (17, 81, 203)).save(source, format='WEBP', exif=exif)
+        payload = validate_image_buffer(source.getvalue(), 'image/webp')
+        with Image.open(io.BytesIO(payload)) as result:
+            self.assertEqual(result.size, (40, 30))
+            self.assertNotIn(result.getexif().get(274), (2, 3, 4, 5, 6, 7, 8))
+
+    def test_media_webp_validation_keeps_limits(self):
+        from unittest.mock import patch
+        from admin_panel.services.media_service import get_media_limit, validate_image_buffer
+
+        source = io.BytesIO()
+        Image.new('RGB', (30, 40)).save(source, format='WEBP', lossless=True)
+        for kind in ('AVATAR', 'BANNER', 'ACHIEVEMENT_ICON', 'AUTH_VIGNETTE', 'GENERAL'):
+            with self.subTest(kind=kind):
+                for data in (b'not-an-image', source.getvalue()[:-8], b'x' * (get_media_limit(kind) + 1)):
+                    with self.assertRaises(ValueError):
+                        validate_image_buffer(data, 'image/webp', kind)
+                with patch('admin_panel.services.media_service.MAX_PIXELS', 100), self.assertRaises(ValueError):
+                    validate_image_buffer(source.getvalue(), 'image/webp', kind)
+
     def test_01_system_config(self):
         resp = self.client.get('/api/v1/system/config')
         self.assertEqual(resp.status_code, 200)
@@ -259,6 +328,8 @@ class MertsPlatformFullAPITestCase(TransactionTestCase):
         saved_img = Image.open(io.BytesIO(get_media_resp.content))
         self.assertEqual(saved_img.format, 'WEBP')
         self.assertEqual(saved_img.size, (256, 256))
+        self.assertEqual(saved_img.convert('RGB').getpixel((128, 128)), (255, 128, 0))
+        self.assertIn(b'VP8L', get_media_resp.content)
 
         # Upload a second avatar to verify previous asset cleanup
         img_bytes2 = io.BytesIO()
