@@ -1,0 +1,21 @@
+[merts-api-login]
+enabled = true
+filter = merts-api-login
+port = http,https
+logpath = /var/log/nginx/mertsplatform-login.log
+backend = polling
+banaction = nftables-multiport
+maxretry = 10
+findtime = 10m
+bantime = 15m
+
+[merts-admin-login]
+enabled = true
+filter = merts-admin-login
+port = http,https
+logpath = /var/log/nginx/mertsplatform-login.log
+backend = polling
+banaction = nftables-multiport
+maxretry = 5
+findtime = 10m
+bantime = 15m

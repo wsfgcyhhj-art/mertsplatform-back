@@ -103,7 +103,7 @@ def get_frontend_url() -> str:
     configured = str(get_setting('frontend_url', '') or '').strip().rstrip('/')
     if configured:
         return configured
-    return (getattr(settings, 'FRONTEND_URL', '') or 'https://mertsplatform.vercel.app').strip().rstrip('/')
+    return settings.FRONTEND_URL.strip().rstrip('/')
 
 
 def get_webapp_url() -> str:

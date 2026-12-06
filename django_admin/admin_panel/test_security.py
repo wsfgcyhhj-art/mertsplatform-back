@@ -151,7 +151,12 @@ class SecurityIntegrationTests(TransactionTestCase):
         other = create_user(login='other', has_subscription=True)
         task = Task.objects.create(title='Task', topic='Python', month=1)
         sub = Submission.objects.create(user=other, task=task, solution_link='https://example.org', reviewer_comment='private')
-        self.assertEqual(self.client.get('/api/v1/submissions/' + sub.pk).status_code, 403)
+        with self.assertLogs('security', level='WARNING') as captured:
+            self.assertEqual(self.client.get('/api/v1/submissions/' + sub.pk).status_code, 403)
+            self.assertEqual(self.client.get('/api/v1/admin/users').status_code, 403)
+        records = [json.loads(record.getMessage()) for record in captured.records]
+        self.assertEqual([record['event'] for record in records], ['access_denied', 'access_denied'])
+        self.assertTrue(all(record['user_id'] == str(self.user.pk) for record in records))
         self.assertNotIn(sub.pk, str(self.client.get('/api/v1/submissions').data))
         self.assertEqual(self.client.patch('/api/v1/submissions/' + sub.pk, {'score': 10}).status_code, 403)
         for path in ('users', 'stats'):
@@ -160,6 +165,38 @@ class SecurityIntegrationTests(TransactionTestCase):
         self.client.patch('/api/v1/users/me', {'id': other.pk, 'name': 'changed'}, format='json')
         other.refresh_from_db()
         self.assertNotEqual(other.name, 'changed')
+
+    @override_settings(AUTH_TRUSTED_PROXY_HOPS=1)
+    def test_security_login_logs_exclude_secrets(self):
+        from admin_panel.services.telegram_webapp_service import TelegramWebAppAuthError
+
+        anon = APIClient()
+        headers = {'HTTP_X_FORWARDED_FOR': '198.51.100.2, 203.0.113.3', 'HTTP_USER_AGENT': 'TestBrowser'}
+        with self.assertLogs('security', level='WARNING') as captured:
+            login = anon.post('/api/v1/auth/login?reset=hidden-query', {
+                'login': 'UnKnown', 'password': 'hidden-password',
+            }, format='json', **headers)
+            with patch('admin_panel.views.auth_views.verify_telegram_webapp_init_data',
+                       side_effect=TelegramWebAppAuthError('TMA_INVALID_SIGNATURE', 'Invalid signature')):
+                telegram = anon.post('/api/v1/auth/telegram-webapp', {
+                    'initData': 'hidden-signature',
+                }, format='json', **headers)
+            with patch('admin_panel.throttles.consume_auth_attempt', return_value=False):
+                limited = anon.post('/api/v1/auth/login', {}, format='json', **headers)
+            admin_login = anon.post('/admin/login/', {
+                'username': 'unknown-admin', 'password': 'hidden-admin-password',
+            }, **headers)
+        self.assertEqual((login.status_code, telegram.status_code, limited.status_code, admin_login.status_code),
+                         (401, 401, 429, 200))
+        self.assertEqual(admin_login['X-Merts-Admin-Login-Failed'], '1')
+        records = [json.loads(record.getMessage()) for record in captured.records]
+        self.assertEqual([record['event'] for record in records],
+                         ['login_failed', 'telegram_auth_failed', 'rate_limited', 'admin_login_failed'])
+        self.assertEqual(records[0]['login'], 'unknown')
+        self.assertEqual(records[0]['path'], '/api/v1/auth/login')
+        self.assertTrue(all(record['ip'] == '203.0.113.3' for record in records))
+        self.assertTrue(all(record['user_agent'] == 'TestBrowser' for record in records))
+        self.assertNotIn('hidden-', str(captured.output))
 
     def test_latest_accepted_score_only(self):
         task = Task.objects.create(title='Task', topic='Python', month=1)
@@ -281,23 +318,31 @@ class SecurityIntegrationTests(TransactionTestCase):
                                  HTTP_ACCESS_CONTROL_REQUEST_METHOD='POST')
         self.assertEqual(allowed['Access-Control-Allow-Origin'], 'https://mertsplatform.vercel.app')
 
-    @override_settings(ALLOWED_HOSTS=['166.0.28.165.sslip.io', 'localhost', '127.0.0.1', 'testserver'])
-    def test_vercel_cross_origin_auth_without_csrf(self):
+    @override_settings(
+        ALLOWED_HOSTS=['166.0.28.165.sslip.io', 'localhost', '127.0.0.1', 'testserver'],
+        CORS_ALLOWED_ORIGINS=['https://166.0.28.165.sslip.io'],
+        CSRF_TRUSTED_ORIGINS=['https://166.0.28.165.sslip.io'],
+    )
+    def test_production_origin_auth_without_csrf_header(self):
         from django.test import Client
         client = Client(enforce_csrf_checks=True)
         headers = {
             'HTTP_HOST': '166.0.28.165.sslip.io',
             'HTTP_X_FORWARDED_PROTO': 'https',
-            'HTTP_ORIGIN': 'https://mertsplatform.vercel.app',
+            'HTTP_ORIGIN': 'https://166.0.28.165.sslip.io',
         }
 
         bad_reg = client.post('/api/v1/auth/register', data='{}', content_type='application/json', **headers)
         self.assertEqual(bad_reg.status_code, 400)
 
-        reg_payload = '{"login":"vercel_student","password":"Strong-Pass-2026!","groupNumber":"js-01"}'
+        reg_payload = '{"login":"vps_student","password":"Strong-Pass-2026!","groupNumber":"js-01"}'
         reg = client.post('/api/v1/auth/register', data=reg_payload, content_type='application/json', **headers)
         self.assertEqual(reg.status_code, 201)
-        self.assertEqual(reg['Access-Control-Allow-Origin'], 'https://mertsplatform.vercel.app')
+        self.assertEqual(reg['Access-Control-Allow-Origin'], 'https://166.0.28.165.sslip.io')
+        old_origin = client.options('/api/v1/auth/login',
+                                    HTTP_ORIGIN='https://mertsplatform.vercel.app',
+                                    HTTP_ACCESS_CONTROL_REQUEST_METHOD='POST')
+        self.assertNotIn('Access-Control-Allow-Origin', old_origin)
         self.assertTrue(reg.json()['user']['has_subscription'])
 
         dup = client.post('/api/v1/auth/register', data=reg_payload, content_type='application/json', **headers)
@@ -490,6 +535,7 @@ class SecurityIntegrationTests(TransactionTestCase):
         TelegramIdentity.objects.create(telegram_user_id='legacy', username=None)
 
     @override_settings(AUTH_REFRESH_RATE_LIMIT=100)
+    @override_settings(CSRF_TRUSTED_ORIGINS=['https://166.0.28.165.sslip.io'])
     def test_refresh_returns_401_json_and_never_500_on_invalid_inputs(self):
         from django.test import Client
         from rest_framework_simplejwt.tokens import AccessToken
@@ -524,7 +570,7 @@ class SecurityIntegrationTests(TransactionTestCase):
             '/api/v1/auth/refresh',
             data=b'',
             content_type='',
-            HTTP_ORIGIN='https://mertsplatform.vercel.app',
+            HTTP_ORIGIN='https://166.0.28.165.sslip.io',
         )
         self.assertEqual(res_cookie.status_code, 401)
         self.assertEqual(res_cookie['Content-Type'], 'application/json')

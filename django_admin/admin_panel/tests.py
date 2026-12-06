@@ -2339,7 +2339,7 @@ class PlatformV2FeaturesTestCase(TransactionTestCase):
         self.assertEqual(TelegramOutbox.objects.filter(chat_id='__ai_review__', status='pending').count(), 1)
 
         # 3. Drain worker with AI_REVIEW_API_KEY -> saves ai_feedback & sends mentor Telegram card with AI snippet
-        ai_reply = '1) Безопасность: секретов нет.\n2) ТЗ: выполнено.\n3) Баги: ошибок не найдено.'
+        ai_reply = '1) Безопасность: секретов нет.\n2) <script>text</script>\n3) <a href="https://example.test">text</a>'
         llm_ctx = MagicMock()
         llm_http = MagicMock()
         llm_ctx.__enter__.return_value = llm_http
@@ -2362,6 +2362,11 @@ class PlatformV2FeaturesTestCase(TransactionTestCase):
         self.assertEqual(len(mentor_msg_calls), 1)
         self.assertIn('AI-разбор', mentor_msg_calls[0].kwargs['text'])
         self.assertIn('секретов нет', mentor_msg_calls[0].kwargs['text'])
+        mentor_text = mentor_msg_calls[0].kwargs['text']
+        self.assertIn('&lt;script&gt;text&lt;/script&gt;', mentor_text)
+        self.assertIn('&lt;a href=&quot;https://example.test&quot;&gt;text&lt;/a&gt;', mentor_text)
+        self.assertNotIn('<script>', mentor_text)
+        self.assertNotIn('<a href="https://example.test">', mentor_text)
 
         # 4. Without AI_REVIEW_API_KEY -> saves clean fallback stub without crashing
         from admin_panel.services.ai_review_service import run_ai_review_for_submission
@@ -2726,10 +2731,13 @@ class PlatformV2FeaturesTestCase(TransactionTestCase):
                 telegram_username='matched_by_uname',
             )
             uname_init = self._build_tma_init_data(bot_token, {'id': 900200, 'username': 'Matched_By_Uname'})
-            r_uname = anon.post('/api/v1/auth/telegram-webapp', {'initData': uname_init}, format='json')
+            r_uname = APIClient().post('/api/v1/auth/telegram-webapp', {'initData': uname_init}, format='json')
             self.assertEqual(r_uname.status_code, 200)
             self.assertFalse(r_uname.json()['linked'])
             self.assertNotIn('accessToken', r_uname.json())
+            self.assertNotIn('refreshToken', r_uname.json())
+            self.assertNotIn('refreshToken', r_uname.cookies)
+            self.assertFalse(by_uname_student.sessions.exists())
             by_uname_student.refresh_from_db()
             self.assertIsNone(by_uname_student.telegram_chat_id)
 

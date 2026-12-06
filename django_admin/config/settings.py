@@ -40,25 +40,18 @@ if TESTING:
 RENDER_EXTERNAL_HOSTNAME = os.getenv('RENDER_EXTERNAL_HOSTNAME', '')
 if RENDER_EXTERNAL_HOSTNAME:
     ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
-FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173' if DEBUG else 'https://mertsplatform.vercel.app').rstrip('/')
+FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173' if DEBUG or TESTING else '').rstrip('/')
 
 
-def _parse_origins(raw: str, extras: list[str]) -> list[str]:
+def _parse_origins(raw: str) -> list[str]:
     items = [v.strip().rstrip('/') for v in raw.split(',') if v.strip()]
     if FRONTEND_URL.startswith(('http://', 'https://')):
         items.append(FRONTEND_URL)
-    items.extend(extras)
     return list(dict.fromkeys(items))
 
 
-CSRF_TRUSTED_ORIGINS = _parse_origins(
-    os.getenv('CSRF_TRUSTED_ORIGINS', ''),
-    ['https://166.0.28.165.sslip.io', 'https://mertsplatform.vercel.app'],
-)
-CORS_ALLOWED_ORIGINS = _parse_origins(
-    os.getenv('CORS_ALLOWED_ORIGINS', ''),
-    ['https://mertsplatform.vercel.app'],
-)
+CSRF_TRUSTED_ORIGINS = _parse_origins(os.getenv('CSRF_TRUSTED_ORIGINS', ''))
+CORS_ALLOWED_ORIGINS = _parse_origins(os.getenv('CORS_ALLOWED_ORIGINS', ''))
 LOCAL_FRONTEND_ORIGIN_RE = r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
 CORS_ALLOWED_ORIGIN_REGEXES = [LOCAL_FRONTEND_ORIGIN_RE] if DEBUG else []
 SESSION_COOKIE_SECURE = os.getenv('SESSION_COOKIE_SECURE', str(not DEBUG)).lower() in ('true', '1')
@@ -98,6 +91,7 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
+    'admin_panel.security_logging.SecurityLoggingMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'admin_panel.admin_schema.AdminSchemaGuard',
     'admin_panel.throttles.AdminLoginThrottleMiddleware',
@@ -457,7 +451,10 @@ TELEGRAM_WEBHOOK_SECRET = os.getenv('TELEGRAM_WEBHOOK_SECRET', '').strip()
 LOGGING = {
     'version': 1, 'disable_existing_loggers': False,
     'handlers': {'console': {'class': 'logging.StreamHandler'}},
-    'loggers': {'telegram_service': {'handlers': ['console'], 'level': 'INFO', 'propagate': False}},
+    'loggers': {
+        'telegram_service': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        'security': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
+    },
 }
 
 TELEGRAM_MODE = os.getenv('TELEGRAM_MODE', 'polling').strip().lower()

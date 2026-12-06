@@ -9,6 +9,7 @@ from django.utils.decorators import decorator_from_middleware, method_decorator
 from django.views.decorators.csrf import csrf_exempt
 import re
 from admin_panel.throttles import AuthThrottle, RefreshAuthThrottle
+from admin_panel.security_logging import log_security_event
 from admin_panel.authentication import rotate_refresh, revoke_session
 from admin_panel.serializers import EmptyRequestSerializer
 import uuid
@@ -338,6 +339,7 @@ class LoginView(APIView):
 
         user = User.objects.select_for_update().filter(login=login).first()
         if not user or not user.check_password(password):
+            log_security_event(request, 'login_failed', 401, login=login)
             return Response(
                 {"statusCode": 401, "error": "Unauthorized", "message": "Invalid credentials"},
                 status=status.HTTP_401_UNAUTHORIZED,
@@ -504,6 +506,8 @@ class TelegramWebAppAuthView(APIView):
         try:
             tg_data = verify_telegram_webapp_init_data(serializer.validated_data['initData'])
         except TelegramWebAppAuthError as exc:
+            if exc.status_code == 401:
+                log_security_event(request, 'telegram_auth_failed', 401)
             return Response(
                 {"code": exc.code, "message": exc.message},
                 status=exc.status_code,

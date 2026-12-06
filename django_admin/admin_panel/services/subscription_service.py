@@ -59,8 +59,8 @@ def activate_grant(grant, identity):
     if password:
         details += f"Временный пароль: <code>{escape_html(password)}</code>\\nСмените его при первом входе.\\n"
     else:
-        details += f"Пароль сохранён. Одноразовое восстановление (20 минут): {recovery_link(user)}\\n"
-    text = f"✅ Вам выдан доступ к платформе!\\n{details}{get_frontend_url()}/login"
+        details += f"Пароль сохранён. Одноразовое восстановление (20 минут): {escape_html(recovery_link(user))}\\n"
+    text = f"✅ Вам выдан доступ к платформе!\\n{details}{escape_html(get_frontend_url())}/login"
     enqueue(identity.telegram_user_id, text.replace("\\n", "\n"))
     return TELEGRAM_CONNECTED
 

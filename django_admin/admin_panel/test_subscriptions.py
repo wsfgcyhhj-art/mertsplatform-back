@@ -15,7 +15,7 @@ class DeliveryAndClosedRegistrationTests(SimpleTestCase):
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
-from django.test import TransactionTestCase, override_settings
+from django.test import TransactionTestCase, override_settings, skipUnlessDBFeature
 from admin_panel.test_support import create_schema, clear_data
 from admin_panel.models import User, StudyGroup, SubscriptionGrant
 from rest_framework.test import APIClient
@@ -122,8 +122,10 @@ class SubscriptionIntegrationTests(TransactionTestCase):
 
 
     def test_reset_token_is_single_use(self):
+        from admin_panel.authentication import generate_tokens_for_user
         from admin_panel.services.subscription_service import recovery_link
         user = User.objects.create(login='reset', password_hash='old')
+        sessions = [generate_tokens_for_user(user) for _ in range(2)]
         token = recovery_link(user).split('reset=')[1]
         client = APIClient()
         payload = {'token': token, 'new_password': 'new-password-123'}
@@ -131,6 +133,55 @@ class SubscriptionIntegrationTests(TransactionTestCase):
         self.assertEqual(client.post('/api/v1/auth/reset-password', payload, format='json').status_code, 400)
         user.refresh_from_db()
         self.assertTrue(user.check_password('new-password-123'))
+        self.assertFalse(user.sessions.exists())
+        for access, refresh, _ in sessions:
+            self.assertEqual(client.get('/api/v1/users/me', HTTP_AUTHORIZATION=f'Bearer {access}').status_code, 401)
+            self.assertEqual(client.post('/api/v1/auth/refresh', {'refreshToken': refresh}, format='json').status_code, 401)
+        self.assertEqual(client.post('/api/v1/auth/login', {
+            'login': user.login, 'password': 'new-password-123',
+        }, format='json').status_code, 200)
+
+    def test_reset_token_expires_at_twenty_minutes(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from admin_panel.services.subscription_service import recovery_link
+
+        user = User.objects.create(login='reset_expired', password_hash='old')
+        issued_at = timezone.now()
+        with patch('django.utils.timezone.now', return_value=issued_at):
+            token = recovery_link(user).split('reset=')[1]
+        self.assertEqual(user.passwordresetticket_set.get().expires_at, issued_at + timedelta(minutes=20))
+        with patch('django.utils.timezone.now', return_value=issued_at + timedelta(minutes=20)):
+            response = APIClient().post('/api/v1/auth/reset-password', {
+                'token': token, 'new_password': 'new-password-123',
+            }, format='json')
+        self.assertEqual(response.status_code, 400)
+        user.refresh_from_db()
+        self.assertEqual(user.password_hash, 'old')
+
+    @skipUnlessDBFeature('has_select_for_update')
+    def test_concurrent_reset_has_one_winner(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import connections
+        from admin_panel.services.subscription_service import recovery_link
+
+        user = User.objects.create(login='reset_race', password_hash='old')
+        token = recovery_link(user).split('reset=')[1]
+        start = Barrier(2)
+
+        def reset():
+            try:
+                start.wait(timeout=5)
+                return APIClient().post('/api/v1/auth/reset-password', {
+                    'token': token, 'new_password': 'new-password-123',
+                }, format='json').status_code
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(2) as executor:
+            attempts = [executor.submit(reset) for _ in range(2)]
+            self.assertCountEqual([attempt.result(timeout=15) for attempt in attempts], [200, 400])
 
 
     def test_broadcast_returns_actual_delivery_counts(self):
