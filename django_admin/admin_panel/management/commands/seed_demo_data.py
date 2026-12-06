@@ -1,5 +1,6 @@
 from datetime import datetime, time, timedelta
 from uuid import NAMESPACE_URL, uuid5
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth.hashers import make_password
 from django.core.management.base import BaseCommand, CommandError
@@ -15,6 +16,7 @@ from admin_panel.models import (
 from admin_panel.services.shop_service import shop_balance
 
 
+COURSE_TZ = ZoneInfo('Asia/Bishkek')
 GROUPS = ('demo-01', 'lab-01')
 STUDENTS = (
     ('Мира Жумабекова', 2, 12, 'gold'),
@@ -53,7 +55,7 @@ def seed_curriculum(today):
     for month, (topic, module) in enumerate(CURRICULUM, 1):
         for order, (lesson, video_id, title, description, material, example, _) in enumerate(module, 1):
             lesson_date = today + timedelta(days=4 + 7 * ((month - 1) * 4 + order - 1))
-            deadline = timezone.make_aware(datetime.combine(lesson_date, time(23, 59)))
+            deadline = datetime.combine(lesson_date, time(23, 59), tzinfo=COURSE_TZ)
             lessons.append(Lesson(
                 pk=demo_id(f'lesson:{month}:{order}'), title=lesson, order=order,
                 month=month, group_number='ALL', video_link=f'https://www.youtube.com/watch?v={video_id}',
@@ -189,7 +191,7 @@ class Command(BaseCommand):
             with connection.cursor() as cursor:
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext('merts.seed_demo_data'))")
         now = timezone.now()
-        lessons, tasks = seed_curriculum(timezone.localdate(now))
+        lessons, tasks = seed_curriculum(timezone.localdate(now, COURSE_TZ))
         students, users = seed_students(now)
         submissions, awards = seed_submissions(students, now)
         orders = seed_shop(students[0], now)

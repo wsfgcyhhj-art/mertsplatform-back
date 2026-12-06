@@ -1,6 +1,8 @@
 from collections import Counter
+from datetime import time
 from io import StringIO
 from unittest import skipUnless
+from zoneinfo import ZoneInfo
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -38,6 +40,9 @@ class SeedDemoDataTests(TransactionTestCase):
         self.assertEqual(StudyGroup.objects.count(), 2)
         self.assertEqual(Lesson.objects.count(), 8)
         self.assertEqual(Task.objects.filter(is_bonus=True).count(), 2)
+        deadlines = Task.objects.values_list('deadline', flat=True)
+        self.assertEqual({deadline.astimezone(ZoneInfo('Asia/Bishkek')).time() for deadline in deadlines},
+                         {time(23, 59)})
         self.assertEqual(Counter(Submission.objects.values_list('status', flat=True)),
                          {'ACCEPTED': 16, 'REVISION': 4, 'IN_REVIEW': 4})
         self.assertEqual(Submission.objects.exclude(ai_feedback='').count(), 24)
