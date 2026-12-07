@@ -2,7 +2,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from admin_panel.models import (
@@ -14,6 +14,7 @@ from admin_panel.models import (
     SubmissionStatusChoices,
     User,
 )
+from admin_panel.services.group_service import DEMO_GROUP_NAMES
 from admin_panel.services.score_service import latest_accepted
 from admin_panel.services.telegram_service import escape_html, send_async_notification
 
@@ -27,6 +28,13 @@ def shop_balance(user):
         status__in=(ShopOrderStatus.PENDING, ShopOrderStatus.COMPLETED)
     ).aggregate(total=Sum('price_coins', default=0))['total']
     return {'totalEarnedPoints': earned, 'spentPoints': spent, 'availableCoins': max(0, earned - spent)}
+
+
+def visible_shop_products(user):
+    products = ShopProduct.objects.filter(is_active=True)
+    if user.login.startswith('demo_') and user.group_number in DEMO_GROUP_NAMES:
+        return products.filter(metadata__demoShowcase=True)
+    return products.filter(Q(metadata__demoShowcase__isnull=True) | ~Q(metadata__demoShowcase=True))
 
 
 class ShopConflict(Exception):
@@ -44,7 +52,7 @@ def place_order(user, product_id, comment, request_key=None, expected_price=None
                 raise ShopConflict('Этот ключ уже использован для другого заказа.')
             return previous, shop_balance(user), False
 
-    product = ShopProduct.objects.select_for_update().get(pk=product_id, is_active=True)
+    product = visible_shop_products(user).select_for_update().get(pk=product_id)
     if expected_price is not None and expected_price != product.price_coins:
         raise ShopConflict('Цена изменилась. Обновите каталог перед покупкой.')
     if product.stock <= 0:

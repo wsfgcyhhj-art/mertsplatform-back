@@ -3550,3 +3550,59 @@ class LearningModulesTestCase(TransactionTestCase):
         self.assertFalse(adjustment.admin.is_active)
         self.assertTrue(adjustment.admin.password_hash.startswith('!'))
         self.assertTrue(LogEntry.objects.filter(user=owner, object_id=self.student.pk).exists())
+
+    def test_full_demo_seed_is_idempotent_and_clear_preserves_existing_data(self):
+        from unittest.mock import patch
+
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+
+        from admin_panel.models import Hackathon, HackathonSubmission, HackathonTeam, PlatformSetting, ShopProduct, TelegramOutbox
+
+        namespace = {'MERTS_DEMO_PASSWORD': 'Local-Demo-Password!'}
+        real_product = ShopProduct.objects.create(title='Обычный товар', price_coins=5, price_som=10, stock=21)
+        setting = PlatformSetting.objects.create(key='seed_guard', value='original')
+        real_login = User.objects.create(login='demo_unrelated')
+        with patch.dict('os.environ', namespace):
+            call_command('seed_demo_data', stdout=io.StringIO())
+        alice = User.objects.get(login='demo_alex')
+        self.assertTrue(alice.check_password(namespace['MERTS_DEMO_PASSWORD']))
+        self.assertFalse(alice.mentor.is_active)
+        self.assertEqual(StudyGroup.objects.filter(name__startswith='demo-').count(), 3)
+        self.assertEqual(Lesson.objects.count(), 8)
+        self.assertEqual(Task.objects.count(), 10)
+        self.assertEqual(Submission.objects.count(), 31)
+        self.assertEqual(Submission.objects.filter(status='SENT').count(), 6)
+        self.assertEqual(HackathonTeam.objects.count(), 6)
+        self.assertEqual(HackathonSubmission.objects.count(), 5)
+        self.assertEqual(list(HackathonSubmission.objects.filter(place__isnull=False).order_by('place').values_list('mentor_score', flat=True)), [96, 89, 82])
+        self.assertTrue(ScoreAdjustment.objects.filter(user=alice, amount=450, counts_toward_score=False).exists())
+        self.assertEqual(self.client.get(alice.avatar_url).status_code, 200)
+        self.assertEqual(self.client.get('/api/v1/public/portfolio/demo_alex').status_code, 200)
+        self.assertFalse(TelegramOutbox.objects.exists())
+
+        output = io.StringIO()
+        call_command('seed_demo_data', stdout=output)
+        self.assertIn('Создано всего: 0', output.getvalue())
+        self.assertEqual(self.api.get('/api/v1/shop/products?search=[DEMO]').json()['products'], [])
+        demo_product = ShopProduct.objects.filter(metadata__demoShowcase=True).first()
+        self.assertEqual(self.api.post('/api/v1/shop/orders', {'productId': demo_product.pk}, format='json').status_code, 404)
+        self.api.force_authenticate(alice)
+        self.assertEqual(len(self.api.get('/api/v1/shop/products').json()['products']), 7)
+        self.assertEqual(self.api.post('/api/v1/shop/orders', {'productId': real_product.pk}, format='json').status_code, 404)
+
+        User.objects.filter(pk=real_login.pk).update(mentor=alice.mentor)
+        with self.assertRaises(CommandError):
+            call_command('seed_demo_data', '--clear', stdout=io.StringIO())
+        self.assertEqual(Hackathon.objects.count(), 3)
+        User.objects.filter(pk=real_login.pk).update(mentor=None)
+        call_command('seed_demo_data', '--clear', stdout=io.StringIO())
+        output = io.StringIO()
+        call_command('seed_demo_data', '--clear', stdout=output)
+        self.assertIn('Удалено всего: 0', output.getvalue())
+        self.assertFalse(User.objects.filter(login='demo_alex').exists())
+        self.assertFalse(Hackathon.objects.exists())
+        self.assertTrue(User.objects.filter(pk=real_login.pk).exists())
+        real_product.refresh_from_db()
+        setting.refresh_from_db()
+        self.assertEqual((real_product.stock, setting.value), (21, 'original'))

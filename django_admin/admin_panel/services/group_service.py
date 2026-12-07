@@ -8,6 +8,8 @@ from django.db.models.functions import Lower, Replace
 
 logger = logging.getLogger(__name__)
 
+DEMO_GROUP_NAMES = ('demo-js-01', 'demo-js-02', 'demo-py-01')
+
 
 def normalize_group_number(group_number):
     return (group_number or '').replace(' ', '').lower()
@@ -77,6 +79,8 @@ def get_study_group_choices(include_all: bool = True) -> List[Tuple[str, str]]:
 def validate_group_name(name):
     from django.core.exceptions import ValidationError
     name = str(name or '').strip().lower()
+    if name in DEMO_GROUP_NAMES:
+        return name
     if not re.fullmatch(r'[a-z]{2,12}-[0-9]{2}', name) or not 1 <= int(name.rsplit('-', 1)[1]) <= 24:
         raise ValidationError('Формат группы: js-02 (месяц 01–24).')
     return name

@@ -10,7 +10,7 @@ from admin_panel.achievement_icons import to_absolute_media_url
 from admin_panel.api_utils import qparam, parse_bool_param, resolve_ordering, paginate_list_or_qs
 from admin_panel.models import ShopItemTypeChoices, ShopOrder, ShopOrderStatus, ShopProduct
 from admin_panel.serializers import PaginatedMetaMixin
-from admin_panel.services.shop_service import ShopConflict, place_order, shop_balance
+from admin_panel.services.shop_service import ShopConflict, place_order, shop_balance, visible_shop_products
 from admin_panel.throttles import ShopOrderThrottle
 
 
@@ -90,7 +90,7 @@ class ShopProductsView(APIView):
         ],
     )
     def get(self, request):
-        products = ShopProduct.objects.filter(is_active=True)
+        products = visible_shop_products(request.user)
         search = (qparam(request, 'search') or '').strip()
         if search:
             products = products.filter(Q(title__icontains=search) | Q(description__icontains=search))

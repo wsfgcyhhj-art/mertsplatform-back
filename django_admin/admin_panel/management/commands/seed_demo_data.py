@@ -1,201 +1,337 @@
+from collections import Counter
 from datetime import datetime, time, timedelta
+from io import BytesIO
+import os
 from uuid import NAMESPACE_URL, uuid5
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth.hashers import make_password
 from django.core.management.base import BaseCommand, CommandError
-from django.db import connection, transaction
+from django.db import IntegrityError, connection, transaction
+from django.db.models import Q
 from django.utils import timezone
+from PIL import Image, ImageDraw, ImageFont
 
-from admin_panel.management.commands.install_shop import CATALOG
 from admin_panel.management.demo_curriculum import CURRICULUM
 from admin_panel.models import (
-    Achievement, Lesson, RoleChoices, ShopItemTypeChoices, ShopOrder, ShopOrderStatus,
+    Achievement, AuthVignetteItem, Hackathon, HackathonSubmission, HackathonTeam, Lesson, MediaAsset,
+    MonthlyScoreArchive, PlatformSetting, RoleChoices, ScoreAdjustment, ShopItemTypeChoices, ShopOrder, ShopOrderStatus,
     ShopProduct, StudyGroup, Submission, SubmissionStatusChoices, Task, User, UserAchievement,
 )
-from admin_panel.services.shop_service import shop_balance
-
+from admin_panel.services.group_service import DEMO_GROUP_NAMES as GROUPS
+from admin_panel.services.hackathon_service import finalize_hackathon
+from admin_panel.services.media_service import validate_image_buffer
 
 COURSE_TZ = ZoneInfo('Asia/Bishkek')
-GROUPS = ('demo-01', 'lab-01')
 STUDENTS = (
-    ('Мира Жумабекова', 2, 12, 'gold'),
-    ('Данияр Токтоматов', 1, 8, 'neon'),
-    ('София Ким', 1, 5, ''),
-    ('Алибек Осмонов', 2, 3, 'cyber'),
-    ('Лейла Исакова', 1, 2, ''),
-    ('Тимур Сарыбаев', 2, 1, 'flame'),
-    ('Амелия Нарбаева', 2, 9, 'flame'),
-    ('Арсен Шерматов', 1, 7, ''),
-    ('Айдана Усубалиева', 2, 6, 'gold'),
-    ('Марк Касымов', 1, 4, ''),
-    ('Жанара Эшалиева', 1, 0, 'neon'),
-    ('Эмир Нурматов', 2, 3, ''),
+    ('alex', 'Алексей Ким', 0, 14, 'gold'), ('alina', 'Алина Абдиева', 0, 10, 'neon'),
+    ('timur', 'Тимур Исаев', 0, 7, 'flame'), ('dana', 'Дана Ли', 0, 5, 'cyber'),
+    ('marat', 'Марат Садыков', 0, 3, 'gold'), ('sara', 'Сара Токтосунова', 1, 9, 'neon'),
+    ('beka', 'Бека Асанов', 1, 2, 'cyber'), ('nina', 'Нина Ковалёва', 2, 0, 'flame'),
 )
-PHYSICAL_STOCK = (3, 3, 3, 3, 7, 7, 7, 7, 12, 12, 12, 0)
+PRODUCTS = (
+    ('Худи Merts Academy', 'PHYSICAL', 180, 12, 'HOODIE', ''),
+    ('Набор стикеров Dev', 'PHYSICAL', 45, 24, 'STICKERS', ''),
+    ('Термокружка', 'PHYSICAL', 130, 10, 'THERMO', ''),
+    ('Щит заморозки стрика', 'STREAK_FREEZE', 55, 30, 'SHIELD', ''),
+    ('Продление дедлайна +24ч', 'DEADLINE_EXTEND', 70, 30, '+24H', ''),
+    ('Золотая рамка', 'AVATAR_FRAME', 95, 24, 'GOLD', 'gold'),
+    ('Кибер-рамка', 'AVATAR_FRAME', 105, 24, 'CYBER', 'cyber'),
+)
+AWARDS = (
+    ('start', 'Старт в группе'), ('notes', 'Автор конспекта'), ('pair', 'Парное программирование'),
+    ('debug', 'Ловец ошибок'), ('speaker', 'Первый питч'), ('mentor', 'Помощь команде'),
+)
+EVENTS = (
+    ('sprint', 'AI Web Sprint 2026', -2, 5, (500, 300, 150), 'ACTIVE'),
+    ('landing', 'Landing Page Battle', -14, -7, (450, 250, 120), 'JUDGING'),
+    ('weekend', 'Fullstack Weekend', 10, 13, (600, 350, 200), 'UPCOMING'),
+)
+TEAMS = (('Код и кофе', ('alex', 'alina')), ('Соло Тимур', ('timur',)), ('Чистый интерфейс', ('dana', 'marat')))
+BRANCHES = ('Основы JavaScript', 'DOM и события', 'Асинхронность и API', 'React и архитектура')
+PALETTE = ('#673ab7', '#065f73', '#9d3654', '#2b607b', '#28654f')
 
 
-def demo_id(name):
-    return str(uuid5(NAMESPACE_URL, f'mertsplatform:course-demo:v1:{name}'))
+def demo_id(key):
+    return str(uuid5(NAMESPACE_URL, f'mertsplatform:admin-showcase:v2:{key}'))
 
 
-def create_missing(model, rows):
-    existing = model.objects.in_bulk(row.pk for row in rows)
-    missing = [row for row in rows if row.pk not in existing]
-    if missing:
-        # Bulk inserts bypass save signals, including all Telegram and AI queue producers.
-        # Migrated PostgreSQL tables use native enums that reject Django's varchar[] UNNEST.
-        batch_size = 1 if model in (User, Submission) else None
-        model.objects.bulk_create(missing, batch_size=batch_size)
-    return len(missing)
+def demo_image(key, label, number, kind, owner_id=None):
+    sizes = {'AVATAR': (256, 256), 'BANNER': (1600, 400), 'GENERAL': (640, 400)}
+    width, height = sizes[kind]
+    image = Image.new('RGB', (width, height), PALETTE[number % len(PALETTE)])
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((width * .54, -height * .65, width * 1.22, height * .9), fill='#111827')
+    draw.rounded_rectangle((12, 12, width - 12, height - 12), radius=24, outline='#efe7ff', width=3)
+    draw.text((width // 2, height // 2), label, fill='white', anchor='mm',
+              font=ImageFont.load_default(size=height // 5))
+    payload = BytesIO()
+    image.save(payload, format='PNG')
+    content = validate_image_buffer(payload.getvalue(), 'image/png', kind=kind)
+    return MediaAsset(id=demo_id(key), kind=kind, mime_type='image/webp', data=content,
+                      owner_id=owner_id, size_bytes=len(content))
 
 
-def seed_curriculum(today):
-    lessons, tasks = [], []
-    for month, (topic, module) in enumerate(CURRICULUM, 1):
-        for order, (lesson, video_id, title, description, material, example, _) in enumerate(module, 1):
-            lesson_date = today + timedelta(days=4 + 7 * ((month - 1) * 4 + order - 1))
-            deadline = datetime.combine(lesson_date, time(23, 59), tzinfo=COURSE_TZ)
-            lessons.append(Lesson(
-                pk=demo_id(f'lesson:{month}:{order}'), title=lesson, order=order,
-                month=month, group_number='ALL', video_link=f'https://www.youtube.com/watch?v={video_id}',
-                youtube_id=video_id,
+class Showcase:
+    def __init__(self):
+        self.now = timezone.now()
+        self.created = Counter()
+
+    def add(self, model, key, **fields):
+        pk = demo_id(key)
+        row = model.objects.filter(pk=pk).first()
+        if row is not None:
+            return row
+        row = model(pk=pk, **fields)
+        # Avoid Telegram dispatch and automatic grading for synthetic records.
+        model.objects.bulk_create([row])
+        self.created[model.__name__] += 1
+        return row
+
+    def media(self, key, label, number, kind, owner_id=None):
+        pk = demo_id(key)
+        if not MediaAsset.objects.filter(pk=pk).exists():
+            demo_image(key, label, number, kind, owner_id).save(force_insert=True)
+            self.created['MediaAsset'] += 1
+        return f'/api/v1/media/{pk}'
+
+    def seed_people(self):
+        groups = [self.add(StudyGroup, f'group:{i}', name=name, month=2 if i == 1 else 1)
+                  for i, name in enumerate(GROUPS)]
+        mentor_id = demo_id('user:mentor')
+        avatar = self.media('avatar:mentor', 'MENTOR', 0, 'AVATAR', mentor_id)
+        self.mentor = self.add(User, 'user:mentor', login='demo_mentor', name='Демо-ментор',
+                               role=RoleChoices.ADMIN, is_active=False, password_hash=make_password(None),
+                               avatar_url=avatar, is_public_portfolio=False)
+        self.students = {}
+        locked_hash = None
+        for index, (login, name, group, streak, frame) in enumerate(STUDENTS):
+            pk = demo_id(f'user:{login}')
+            if not User.objects.filter(pk=pk).exists() and locked_hash is None:
+                password = os.environ.get('MERTS_DEMO_PASSWORD', '')
+                if not 8 <= len(password) <= 1024:
+                    raise CommandError('Укажите пароль демо-студентов в MERTS_DEMO_PASSWORD.')
+                locked_hash = make_password(password)
+            avatar = self.media(f'avatar:{login}', login[:2].upper(), index, 'AVATAR', pk)
+            banner = self.media(f'banner:{login}', 'MERTS / ' + login.upper(), index, 'BANNER', pk)
+            self.students[login] = self.add(
+                User, f'user:{login}', login='demo_' + login, name=name, role=RoleChoices.STUDENT,
+                mentor=self.mentor, study_group=groups[group], group_number=GROUPS[group],
+                current_month=groups[group].month, password_hash=locked_hash, streak_count=streak,
+                streak_freezes=index % 3, deadline_boosters=index % 2, unlocked_avatar_frames=[frame],
+                active_avatar_frame=frame, is_public_portfolio=True, avatar_url=avatar, banner_url=banner,
+                last_active_date=self.now - timedelta(days=8 if streak == 0 else 0),
+            )
+
+    def seed_curriculum(self):
+        self.tasks = {}
+        for group, (topic, entries) in enumerate(CURRICULUM):
+            month = group + 1
+            tasks = []
+            for index, (lesson, video, title, description, material, repo, hint) in enumerate(entries):
+                branch = BRANCHES[group * 2 + index // 2]
+                summary = '\n\n'.join((
+                    f'Цель урока «{lesson}» — освоить приёмы ветки «{branch}» и объяснить, какую задачу решает каждый из них.',
+                    f'Практика урока. {description}',
+                    f'Типичная ловушка. {hint}',
+                    'Самопроверка. Сначала придумайте простой вход и ожидаемый результат. Затем проверьте пустой ввод, пограничное значение и повторный запуск.',
+                ))
+                self.add(Lesson, f'lesson:{group}:{index}', title=f'[DEMO] {lesson}', youtube_id=video,
+                         video_link=f'https://www.youtube.com/watch?v={video}', month=month, group_number=GROUPS[group],
+                         order=index + 1, lesson_summary=summary, skill_branch=branch,
+                         skill_badge=('Старт' if index == 0 else 'Практика'), force_unlocked=index == 3)
+                tasks.append(self.add(
+                    Task, f'task:{group}:{index}', title=f'[DEMO] {title}', description=description,
+                    group_number=GROUPS[group], month=month, order=index + 1, topic=topic,
+                    has_score=True, is_bonus=index == 3, max_score=(10, 15, 20, 30)[index],
+                    deadline=self.deadline(index * 3 - 3), example_link=repo, attachment_link=material,
+                ))
+            self.tasks[group] = tasks
+        self.tasks[2] = [
+            self.add(Task, f'task:2:{index}', title=f'[DEMO] {title}', description=description,
+                     topic='Python', group_number=GROUPS[2], month=1, order=index + 1,
+                     is_bonus=index == 1, max_score=15 + index * 10, deadline=self.deadline(3))
+            for index, (title, description) in enumerate((
+                ('Сводка расходов', 'Прочитайте CSV и посчитайте итог по категориям. Обработайте пустые и пропущенные значения.'),
+                ('Проверка импорта', 'Добавьте тесты для неверных типов, повторяющихся строк и файла без заголовка.'),
             ))
-            tasks.append(Task(
-                pk=demo_id(f'task:{month}:{order}'), title=title, description=description, topic=topic,
-                month=month, order=order, group_number='ALL', example_link=example,
-                attachment_link=material, deadline=deadline, max_score=100, is_bonus=order == 4,
+        ]
+
+    def deadline(self, days):
+        date = timezone.localdate(self.now, COURSE_TZ) + timedelta(days=days)
+        return datetime.combine(date, time(23, 59), tzinfo=COURSE_TZ)
+
+    def seed_progress(self):
+        badges = [self.add(Achievement, f'award:{key}', code=f'demo_{key}', title=f'[DEMO] {title}',
+                           description='Ручная награда за вклад в учебный проект.',
+                           trigger_type='MANUAL', points=10) for key, title in AWARDS]
+        S = SubmissionStatusChoices
+        for index, (login, _, group, _, _) in enumerate(STUDENTS):
+            student = self.students[login]
+            tasks = self.tasks[group]
+            attempts = [(0, 1, S.ACCEPTED), (1, 1, S.REVISION), (1, 2, S.ACCEPTED)]
+            if len(tasks) > 2:
+                attempts.append((2, 1, S.SENT if index < 6 else S.IN_REVIEW))
+            for position, version, status in attempts:
+                task = tasks[position]
+                submitted = self.now - timedelta(hours=(2 if status == S.SENT else 48 - version * 4) + index)
+                accepted = status == S.ACCEPTED
+                reviewed = submitted + timedelta(hours=2) if status in (S.ACCEPTED, S.REVISION) else None
+                self.add(
+                    Submission, f'work:{login}:{position}:{version}', user=student, task=task, version=version,
+                    comment='[DEMO] Учебная сдача с публичным примером.',
+                    solution_link=task.example_link or 'https://github.com/pallets/click',
+                    reviewer=self.mentor if status != S.SENT else None, status=status,
+                    score=task.max_score - index % 4 if accepted else None, was_revised=version > 1,
+                    reviewer_comment=('Критерии выполнены, крайние случаи проверены.' if accepted else
+                                      'Проверьте пустой набор данных и повторяющиеся записи.' if status != S.SENT else ''),
+                    ai_feedback='Проверьте тесты для пустого набора, повторов и неверного типа входа.' if status != S.SENT else None,
+                    reviewed_at=reviewed, ai_reviewed_at=reviewed, created_at=submitted, updated_at=submitted,
+                )
+            for badge in badges[:2 + index % 5]:
+                self.add(UserAchievement, f'earned:{login}:{badge.code}', user=student, achievement=badge)
+            for number, (amount, reason) in enumerate(((220, 'Приветственный бонус'), (25, 'Помощь одногруппникам'), (-10, 'Пропуск вебинара'))):
+                self.add(ScoreAdjustment, f'points:{login}:{number}', user=student, admin=self.mentor,
+                         month=student.current_month, amount=amount, reason=f'[DEMO] {reason}')
+            self.add(MonthlyScoreArchive, f'archive:{login}', user=student, month=student.current_month,
+                     final_score=student.calculate_total_score(), tasks_accepted_count=2, final_rank=index + 1)
+
+    def seed_shop(self):
+        products = []
+        for index, (title, kind, price, stock, label, frame) in enumerate(PRODUCTS):
+            cover = self.media(f'cover:{index}', label, index, 'GENERAL')
+            products.append(self.add(
+                ShopProduct, f'product:{index}', title=f'[DEMO] {title}', description='Демонстрационный товар.',
+                image_url=cover, stock=stock, price_som=price * 5, price_coins=price,
+                item_type=ShopItemTypeChoices(kind), order=500 + index,
+                metadata={'demoShowcase': True, **({'frameSlug': frame} if frame else {})},
             ))
-    return create_missing(Lesson, lessons), create_missing(Task, tasks)
+        for index, (student, product) in enumerate(zip(self.students.values(), (products[i] for i in (0, 1, 2, 1, 2)))):
+            pending = index % 2 == 0
+            self.add(ShopOrder, f'order:{index}', user=student, product=product, price_coins=product.price_coins,
+                     status=ShopOrderStatus.PENDING if pending else ShopOrderStatus.COMPLETED,
+                     comment='[DEMO] Выдача товара не требуется.', created_at=self.now - timedelta(days=index),
+                     processed_at=None if pending else self.now, processed_by='' if pending else 'demo_mentor')
 
-
-def seed_students(now):
-    for name in GROUPS:
-        group, _ = StudyGroup.objects.get_or_create(pk=demo_id(f'group:{name}'), defaults={'name': name})
-        if group.name != name:
-            raise CommandError(f'Demo group was renamed: {name}')
-
-    students = [
-        User(
-            pk=demo_id(f'user:{index}'), login=f'merts-demo-{index:02d}',
-            name=f'{name} · демо', password_hash=make_password(None), role=RoleChoices.STUDENT,
-            group_number=GROUPS[(index - 1) // 6],
-            study_group_id=demo_id(f'group:{GROUPS[(index - 1) // 6]}'),
-            current_month=month, streak_count=streak, streak_freezes=index % 3,
-            deadline_boosters=int(index % 3 == 1), active_avatar_frame=frame or None,
-            unlocked_avatar_frames=[frame] if frame else [],
-            last_active_date=now - timedelta(days=int(streak == 0)),
+    def seed_events(self):
+        showcases = (
+            ('https://github.com/mdn/dom-examples', 'https://mdn.github.io/dom-examples/web-storage/'),
+            ('https://github.com/mdn/dom-examples', 'https://mdn.github.io/dom-examples/web-workers/simple-web-worker/'),
+            ('https://github.com/mdn/dom-examples', 'https://mdn.github.io/dom-examples/drag-and-drop/'),
         )
-        for index, (name, month, streak, frame) in enumerate(STUDENTS, 1)
-    ]
-    return students, create_missing(User, students)
+        for key, title, start, end, prizes, status in EVENTS:
+            event = self.add(
+                Hackathon, f'event:{key}', title=f'[DEMO] {title}', description='Практический спринт для учебных групп.',
+                case_brief='Соберите прототип сервиса учебных материалов. Покажите мобильный интерфейс, поиск и пустое состояние. В питче объясните решения команды.',
+                starts_at=self.now + timedelta(days=start), ends_at=self.now + timedelta(days=end),
+                allowed_groups=list(GROUPS), status=status,
+                prize_1_coins=prizes[0], prize_2_coins=prizes[1], prize_3_coins=prizes[2],
+            )
+            if key == 'weekend':
+                continue
+            for index, (name, logins) in enumerate(TEAMS):
+                team = self.add(HackathonTeam, f'team:{key}:{index}', hackathon=event, name=f'[DEMO] {name}',
+                                captain=self.students[logins[0]])
+                if not team.members.exists():
+                    team.members.add(*(self.students[login] for login in logins))
+                    self.created['HackathonTeam_members'] += len(logins)
+                if key == 'sprint' and index == 2:
+                    continue
+                repo, live = showcases[index]
+                if not HackathonSubmission.objects.filter(team=team).exists():
+                    HackathonSubmission.objects.create(
+                        team=team, github_url=repo, deploy_url=live,
+                        pitch_note='[DEMO] Прототип с адаптивной витриной материалов и понятными пустыми состояниями.',
+                        submitted_at=self.now - timedelta(days=8 if key == 'landing' else 1, hours=index),
+                        mentor_score=(96, 89, 82)[index] if key == 'landing' else None,
+                        mentor_comment='Кейс раскрыт. Сильные стороны — навигация и мобильная версия.' if key == 'landing' else '',
+                    )
+                    self.created['HackathonSubmission'] += 1
+            if key == 'landing' and finalize_hackathon(event.pk, self.mentor):
+                self.created['ScoreAdjustment'] += sum(len(logins) for _, logins in TEAMS)
 
 
-def seed_submissions(students, now):
-    submissions, awards = [], []
-    catalog = {
-        achievement.code: achievement.pk
-        for achievement in Achievement.objects.filter(
-            code__in=('WELCOME', 'FIRST_STEP', 'BONUS_HUNTER', 'BUG_HUNTER'), is_active=True,
-        )
-    }
-    accepted, revision, in_review = (
-        SubmissionStatusChoices.ACCEPTED, SubmissionStatusChoices.REVISION, SubmissionStatusChoices.IN_REVIEW,
+def clear_showcase():
+    logins = [student[0] for student in STUDENTS]
+    user_ids = [demo_id(f'user:{login}') for login in ('mentor', *logins)]
+    group_ids = [demo_id(f'group:{index}') for index in range(len(GROUPS))]
+    users = User.objects.filter(pk__in=user_ids, login__in=[f'demo_{login}' for login in ('mentor', *logins)])
+    groups = StudyGroup.objects.filter(pk__in=group_ids, name__in=GROUPS)
+    teams = HackathonTeam.objects.filter(
+        pk__in=[demo_id(f'team:{key}:{i}') for key in ('sprint', 'landing') for i in range(len(TEAMS))],
+        name__startswith='[DEMO]', captain__in=users,
     )
-    for index, student in enumerate(students, 1):
-        order = (index - 1) % 4 + 1
-        month = student.current_month
-        match index % 3:
-            case 1:
-                attempts = [(order, 1, accepted), (order % 4 + 1, 1, accepted)]
-            case 2:
-                attempts = [(order, 1, revision), (order, 2, accepted)]
-            case _:
-                attempts = [(order, 1, accepted), (order % 4 + 1, 1, in_review)]
-        earned = {'WELCOME', 'FIRST_STEP'}
-        for attempt_order, version, status in attempts:
-            attempt_month = 1 if index == 1 and attempt_order == order else month
-            _, _, _, _, _, example, feedback = CURRICULUM[attempt_month - 1][1][attempt_order - 1]
-            submitted = now - timedelta(days=(index % 4) + 3 - version)
-            reviewed = submitted + timedelta(hours=2)
-            score = 69 + (index * 7 + attempt_order * 3) % 31 if status == accepted else None
-            if status == accepted and attempt_order == 4:
-                earned.add('BONUS_HUNTER')
-            if status == accepted and version > 1:
-                earned.add('BUG_HUNTER')
-            reviews = {
-                accepted: 'Критерии выполнены. Крайние случаи проверены, решение принято.',
-                revision: f'Доработайте обработку граничного случая. {feedback}',
-                in_review: '',
-            }
-            submissions.append(Submission(
-                pk=demo_id(f'submission:{index}:{attempt_month}:{attempt_order}:{version}'),
-                user_id=student.pk, task_id=demo_id(f'task:{attempt_month}:{attempt_order}'),
-                status=status, version=version, score=score, was_revised=version > 1,
-                solution_link=example,
-                comment='Демонстрационная сдача. Ссылка ведёт на открытые учебные примеры MDN.',
-                reviewer_comment=reviews[status],
-                ai_feedback=f'Пример AI-разбора для демонстрации. {feedback}',
-                ai_reviewed_at=reviewed, reviewed_at=reviewed if status != in_review else None,
-                created_at=submitted, updated_at=reviewed,
-            ))
-        for code in sorted(earned & catalog.keys()):
-            awards.append(UserAchievement(
-                pk=demo_id(f'award:{index}:{code}'), user_id=student.pk, achievement_id=catalog[code],
-            ))
-    return create_missing(Submission, submissions), create_missing(UserAchievement, awards)
+    outsiders = User.objects.exclude(pk__in=users.values('pk'))
+    if (outsiders.filter(Q(mentor__in=users) | Q(study_group__in=groups) | Q(group_number__in=GROUPS)).exists()
+            or teams.filter(members__in=outsiders).exists()
+            or Submission.objects.exclude(user__in=users).filter(reviewer__in=users).exists()):
+        raise CommandError('Очистка отменена. Найдена связь с аккаунтом вне демонабора.')
 
+    product_ids = [demo_id(f'product:{i}') for i in range(len(PRODUCTS))]
+    media_keys = ['avatar:mentor', *(f'avatar:{login}' for login in logins),
+                  *(f'banner:{login}' for login in logins), *(f'cover:{i}' for i in range(len(PRODUCTS)))]
+    media_ids = [demo_id(key) for key in media_keys]
+    media_urls = [f'/api/v1/media/{pk}' for pk in media_ids]
+    settings_references = Q()
+    for pk in media_ids:
+        settings_references |= Q(value__contains=pk)
+    if (AuthVignetteItem.objects.filter(media_asset_id__in=media_ids).exists()
+            or PlatformSetting.objects.filter(settings_references).exists()
+            or outsiders.filter(Q(avatar_url__in=media_urls) | Q(banner_url__in=media_urls)).exists()
+            or ShopProduct.objects.exclude(pk__in=product_ids).filter(image_url__in=media_urls).exists()):
+        raise CommandError('Очистка отменена. Демоизображения используются вне демонабора.')
 
-def seed_shop(student, now):
-    order_ids = [demo_id(f'order:{status}') for status in (ShopOrderStatus.PENDING, ShopOrderStatus.COMPLETED)]
-    existing = ShopOrder.objects.in_bulk(order_ids)
-    if len(existing) == len(order_ids):
-        return 0
-    if existing:
-        raise CommandError('The demo orders are incomplete. Review shop stock before re-seeding.')
-
-    titles = [item[0] for item in CATALOG]
-    products = ShopProduct.objects.select_for_update().filter(
-        title__in=titles, item_type=ShopItemTypeChoices.PHYSICAL, is_active=True,
-    ).in_bulk(field_name='title')
-    if len(products) != len(titles):
-        raise CommandError('The physical shop catalog is incomplete. Install or restore it before seeding.')
-    product = products[titles[0]]
-    if shop_balance(student)['availableCoins'] < 2 * product.price_coins:
-        raise CommandError('The demo buyer has insufficient coins for the sample orders.')
-
-    ShopOrder.objects.bulk_create([
-        ShopOrder(
-            pk=order_ids[0], user_id=student.pk, product=product, price_coins=product.price_coins,
-            status=ShopOrderStatus.PENDING, comment='Демонстрационный заказ, выдача не требуется.',
-        ),
-        ShopOrder(
-            pk=order_ids[1], user_id=student.pk, product=product, price_coins=product.price_coins,
-            status=ShopOrderStatus.COMPLETED, comment='Демонстрационный заказ, выдача не требуется.',
-            created_at=now - timedelta(days=2), processed_at=now - timedelta(days=1),
-            processed_by='demo',
-        ),
-    ])
-    for title, stock in zip(titles, PHYSICAL_STOCK, strict=True):
-        products[title].stock = stock
-    ShopProduct.objects.bulk_update(list(products.values()), ['stock'])
-    return len(order_ids)
+    cleanup = (
+        HackathonSubmission.objects.filter(team__in=teams),
+        teams,
+        Hackathon.objects.filter(pk__in=[demo_id(f'event:{key}') for key, *_ in EVENTS], title__startswith='[DEMO]'),
+        ShopOrder.objects.filter(user__in=users, product_id__in=product_ids, comment__startswith='[DEMO]'),
+        ShopProduct.objects.filter(pk__in=product_ids, title__startswith='[DEMO]'),
+        Submission.objects.filter(user__in=users, comment__startswith='[DEMO]'),
+        ScoreAdjustment.objects.filter(user__in=users, admin__in=users).filter(
+            Q(reason__startswith='[DEMO]') | Q(reason__startswith='Хакатон «[DEMO]')),
+        UserAchievement.objects.filter(user__in=users),
+        MonthlyScoreArchive.objects.filter(pk__in=[demo_id(f'archive:{login}') for login in logins], user__in=users),
+        Achievement.objects.filter(pk__in=[demo_id(f'award:{key}') for key, _ in AWARDS], code__startswith='demo_'),
+        Task.objects.filter(pk__in=[demo_id(f'task:{g}:{i}') for g in range(3) for i in range(4)], title__startswith='[DEMO]'),
+        Lesson.objects.filter(pk__in=[demo_id(f'lesson:{g}:{i}') for g in range(2) for i in range(4)], title__startswith='[DEMO]'),
+        users,
+        groups,
+        MediaAsset.objects.filter(pk__in=media_ids),
+    )
+    counts = Counter()
+    for queryset in cleanup:
+        _, deleted = queryset.delete()
+        for label, count in deleted.items():
+            counts[label.split('.')[-1]] += count
+    return counts
 
 
 class Command(BaseCommand):
-    help = 'Seed the two-month demo curriculum, students, submissions and sample orders.'
+    help = 'Создаёт отдельный демонабор для Django Admin и учебных разделов.'
 
-    @transaction.atomic
+    def add_arguments(self, parser):
+        parser.add_argument('--clear', action='store_true', help='Удалить записи этого демонабора.')
+
     def handle(self, *args, **options):
-        if connection.vendor == 'postgresql':
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext('merts.seed_demo_data'))")
-        now = timezone.now()
-        lessons, tasks = seed_curriculum(timezone.localdate(now, COURSE_TZ))
-        students, users = seed_students(now)
-        submissions, awards = seed_submissions(students, now)
-        orders = seed_shop(students[0], now)
-        self.stdout.write(
-            f'Created: {lessons} lessons, {tasks} tasks, {users} students, '
-            f'{submissions} submissions, {awards} awards, {orders} orders.'
-        )
+        try:
+            with transaction.atomic():
+                if connection.vendor == 'postgresql':
+                    with connection.cursor() as cursor:
+                        cursor.execute("SELECT pg_advisory_xact_lock(hashtext('merts.seed_demo_data'))")
+                if options['clear']:
+                    counts = clear_showcase()
+                else:
+                    showcase = Showcase()
+                    showcase.seed_people()
+                    showcase.seed_curriculum()
+                    showcase.seed_progress()
+                    showcase.seed_shop()
+                    showcase.seed_events()
+                    counts = showcase.created
+        except IntegrityError as exc:
+            raise CommandError('Операция отменена из-за конфликта идентификаторов или связанных записей.') from exc
+        action = 'Удалено' if options['clear'] else 'Создано'
+        self.stdout.write(f'{action} всего: {sum(counts.values())}')
+        for model, count in sorted(counts.items()):
+            self.stdout.write(f'{model}: {count}')
