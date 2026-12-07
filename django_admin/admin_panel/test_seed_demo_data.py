@@ -6,9 +6,10 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection, transaction
 from django.test import TransactionTestCase, override_settings
+from rest_framework.test import APIClient
 
 from admin_panel.models import (
-    Lesson, StudyGroup, Submission, TelegramOutbox, User,
+    Lesson, SkillStatusOverride, StudyGroup, Submission, TelegramOutbox, User,
 )
 from admin_panel.services.shop_service import shop_balance
 from admin_panel.test_support import clear_data, create_schema
@@ -33,6 +34,31 @@ class SeedDemoDataTests(TransactionTestCase):
         self.assertEqual(User.objects.count(), 1)
         self.assertFalse(StudyGroup.objects.exists())
         self.assertFalse(Lesson.objects.exists())
+
+    def test_all_students_have_full_skill_trees_and_reseed_repairs_drift(self):
+        with patch.dict('os.environ', {'MERTS_DEMO_PASSWORD': 'Local-Demo-Password!'}):
+            call_command('seed_demo_data', stdout=StringIO())
+        student = User.objects.get(login='demo_nina')
+        lesson = Lesson.objects.get(group_number=student.group_number, order=1)
+        Lesson.objects.filter(pk=lesson.pk).update(skill_badge='')
+        User.objects.filter(pk=student.pk).update(current_month=7, group_number='old-group')
+        SkillStatusOverride.objects.filter(user=student, lesson=lesson).update(status='LOCKED')
+
+        call_command('seed_demo_data', stdout=StringIO())
+        self.assertEqual(Lesson.objects.count(), 26)
+        lesson.refresh_from_db()
+        self.assertEqual(lesson.skill_badge, 'Коллекции')
+        api = APIClient()
+        for student in User.objects.filter(role='STUDENT'):
+            with self.subTest(login=student.login):
+                api.force_authenticate(student)
+                data = api.get('/api/v1/roadmap').json()
+                nodes = [node for branch in data['branches'] for node in branch['nodes']]
+                self.assertEqual(data['activeMonth'], student.current_month)
+                self.assertEqual(len(data['branches']), 4)
+                self.assertEqual(len(nodes), 8)
+                self.assertTrue(all(node['badge'] for node in nodes))
+                self.assertEqual({node['status'] for node in nodes}, {'COMPLETED', 'ACTIVE', 'LOCKED'})
 
     @skipUnless(connection.vendor == 'postgresql', 'PostgreSQL native enum compatibility')
     def test_supports_legacy_postgres_enum_columns(self):

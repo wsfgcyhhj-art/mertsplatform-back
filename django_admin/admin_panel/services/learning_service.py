@@ -1,37 +1,48 @@
+from collections import defaultdict
+
 from django.db.models import Q
 
-from admin_panel.models import Lesson, Task
+from admin_panel.models import (
+    Lesson, LessonCompletion, SkillStatus, SkillStatusOverride, Submission, SubmissionStatusChoices, Task,
+)
 from admin_panel.services.group_service import normalize_group_number, with_normalized_group
 
 
-def visible_lessons(user):
+def group_lessons(user):
     group = normalize_group_number(user.group_number)
     return with_normalized_group(Lesson.objects.all()).filter(
-        normalized_group__in={group, 'all'} - {''}, month__lte=max(1, user.current_month or 1),
+        normalized_group__in={group, 'all'} - {''},
     )
 
 
-def current_tasks(user):
+def visible_lessons(user):
+    return group_lessons(user).filter(month__lte=max(1, user.current_month or 1))
+
+
+def roadmap_months(lessons):
+    return list(lessons.order_by('month').values_list('month', flat=True).distinct())
+
+
+def current_tasks(user, month=None):
+    if month is None:
+        month = max(1, user.current_month or 1)
     group = normalize_group_number(user.group_number)
     return with_normalized_group(Task.objects.all()).filter(
         Q(normalized_group__in={'', 'all', group}) | Q(group_number__isnull=True),
-        month=max(1, user.current_month or 1),
+        month=month,
     ).order_by('order', 'created_at', 'id')
 
 
-def roadmap_branches(user):
-    from collections import defaultdict
-
-    from admin_panel.models import LessonCompletion, Submission, SubmissionStatusChoices
-
-    month = max(1, user.current_month or 1)
+def roadmap_branches(user, month):
     group = normalize_group_number(user.group_number)
-    lessons = list(visible_lessons(user).filter(month=month).order_by('order', 'created_at', 'id'))
+    lessons = list(group_lessons(user).filter(month=month).order_by('order', 'created_at', 'id'))
+    overrides = dict(SkillStatusOverride.objects.filter(user=user, lesson__month=month)
+                     .values_list('lesson_id', 'status'))
     shared_orders = {lesson.order for lesson in lessons if normalize_group_number(lesson.group_number) == 'all'}
     group_orders = {lesson.order for lesson in lessons if normalize_group_number(lesson.group_number) != 'all'}
     replaced_orders = shared_orders & group_orders
     tasks = [
-        task for task in current_tasks(user)
+        task for task in current_tasks(user, month)
         if task.order not in replaced_orders or normalize_group_number(task.group_number) == group
     ]
     latest_status = {}
@@ -57,13 +68,19 @@ def roadmap_branches(user):
         required = [task for task in linked if not task['isBonus']]
         accepted = sum(task['submissionStatus'] == SubmissionStatusChoices.ACCEPTED for task in required)
         done = accepted == len(required) if required else lesson.pk in completed
-        active = not done and (not opened or lesson.force_unlocked)
-        if not done:
+        state = overrides.get(lesson.pk)
+        if state is None:
+            state = SkillStatus.COMPLETED if done else (
+                SkillStatus.ACTIVE if not opened or lesson.force_unlocked else SkillStatus.LOCKED
+            )
+        if state != SkillStatus.COMPLETED:
             opened = True
-        state = 'COMPLETED' if done else 'ACTIVE' if active else 'LOCKED'
+        progress = 100 if state == SkillStatus.COMPLETED else (
+            round(100 * accepted / len(required)) if required and not done else 0
+        )
         branches[lesson.skill_branch].append({
             'lessonId': lesson.pk, 'title': lesson.title, 'badge': lesson.skill_badge, 'order': lesson.order,
-            'status': state, 'progress': 100 if done else round(100 * accepted / len(required)) if required else 0,
-            'canMarkComplete': active and not required, 'tasks': linked,
+            'status': state, 'progress': progress,
+            'canMarkComplete': state == SkillStatus.ACTIVE and not required, 'tasks': linked,
         })
     return [{'name': name, 'nodes': nodes} for name, nodes in branches.items()]

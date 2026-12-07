@@ -1,0 +1,60 @@
+{% extends "admin/change_form.html" %}
+
+{% block after_related_objects %}
+  {{ block.super }}
+  {% if skill_statuses %}
+    <section id="student-skills" class="mb-8">
+      <h2 class="font-semibold text-important mb-3">Карта навыков студента</h2>
+      {% if skill_months %}
+        <p class="mb-3">Кнопки применяют статус сразу. Пересчёт возвращает автоматический прогресс по урокам и заданиям.</p>
+        {% if has_change_permission and skill_overrides %}
+          <button type="submit" name="skill_action" value="RECALCULATE" class="mb-3 border rounded px-3 py-2">
+            Пересчитать всю карту
+          </button>
+        {% endif %}
+        {% for month, branches in skill_months %}
+          <h3 class="font-semibold my-3">Месяц {{ month }}</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead><tr><th scope="col">Урок</th><th scope="col">Статус</th><th scope="col">Действия</th></tr></thead>
+              <tbody>
+                {% for branch in branches %}
+                  {% for node in branch.nodes %}
+                    <tr class="border-b border-base-200 dark:border-base-700">
+                      <th scope="row" class="py-2 pr-3">
+                        {{ node.order }}. {{ node.title }}<br>
+                        <small>{{ branch.name }}{% if node.badge %} · {{ node.badge }}{% endif %}</small>
+                      </th>
+                      <td class="pr-3">
+                        {% for value, label in skill_statuses %}{% if value == node.status %}{{ label }}{% endif %}{% endfor %}
+                        {% if node.lessonId in skill_overrides %}<small>· вручную</small>{% endif %}
+                      </td>
+                      <td class="py-2">
+                        {% if has_change_permission %}
+                          {% for value, label in skill_statuses %}
+                            <button type="submit" name="skill_action" value="{{ value }}:{{ node.lessonId }}"
+                                    aria-label="{{ node.title }} — {{ label }}" class="border rounded px-2 py-1 mb-1">
+                              {{ label }}
+                            </button>
+                          {% endfor %}
+                          {% if node.lessonId in skill_overrides %}
+                            <button type="submit" name="skill_action" value="RECALCULATE:{{ node.lessonId }}"
+                                    aria-label="Пересчитать: {{ node.title }}" class="border rounded px-2 py-1 mb-1">
+                              Пересчитать
+                            </button>
+                          {% endif %}
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p>Для группы студента пока нет уроков.</p>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endblock %}

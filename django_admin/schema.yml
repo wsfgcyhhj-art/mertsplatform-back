@@ -1349,7 +1349,13 @@ paths:
   /api/v1/roadmap:
     get:
       operationId: v1_roadmap_retrieve
-      summary: Карта навыков на текущий месяц
+      summary: Карта навыков по месяцам
+      parameters:
+      - in: query
+        name: month
+        schema:
+          type: integer
+        description: Один из доступных месяцев обучения
       tags:
       - v1
       security:
@@ -1360,6 +1366,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Roadmap'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
           description: ''
   /api/v1/shop/balance:
     get:
@@ -3754,11 +3766,19 @@ components:
       properties:
         month:
           type: integer
+        activeMonth:
+          type: integer
+        availableMonths:
+          type: array
+          items:
+            type: integer
         branches:
           type: array
           items:
             $ref: '#/components/schemas/RoadmapBranch'
       required:
+      - activeMonth
+      - availableMonths
       - branches
       - month
     RoadmapBranch:

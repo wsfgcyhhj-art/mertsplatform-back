@@ -3617,7 +3617,7 @@ class LearningModulesTestCase(TransactionTestCase):
         self.assertTrue(alice.check_password(namespace['MERTS_DEMO_PASSWORD']))
         self.assertFalse(alice.mentor.is_active)
         self.assertEqual(StudyGroup.objects.filter(name__startswith='demo-').count(), 3)
-        self.assertEqual(Lesson.objects.count(), 8)
+        self.assertEqual(Lesson.objects.count(), 26)
         self.assertEqual(Task.objects.count(), 10)
         self.assertEqual(Submission.objects.count(), 31)
         self.assertEqual(Submission.objects.filter(status='SENT').count(), 6)

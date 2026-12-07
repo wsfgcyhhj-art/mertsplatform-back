@@ -16,7 +16,7 @@ from admin_panel.management.demo_curriculum import CURRICULUM
 from admin_panel.models import (
     Achievement, AuthVignetteItem, Hackathon, HackathonSubmission, HackathonTeam, Lesson, MediaAsset,
     MonthlyScoreArchive, PlatformSetting, RoleChoices, ScoreAdjustment, ShopItemTypeChoices, ShopOrder, ShopOrderStatus,
-    ShopProduct, StudyGroup, Submission, SubmissionStatusChoices, Task, User, UserAchievement,
+    ShopProduct, SkillStatus, SkillStatusOverride, StudyGroup, Submission, SubmissionStatusChoices, Task, User, UserAchievement,
 )
 from admin_panel.services.group_service import DEMO_GROUP_NAMES as GROUPS
 from admin_panel.services.hackathon_service import finalize_hackathon
@@ -48,7 +48,17 @@ EVENTS = (
     ('weekend', 'Fullstack Weekend', 10, 13, (600, 350, 200), 'UPCOMING'),
 )
 TEAMS = (('Код и кофе', ('alex', 'alina')), ('Соло Тимур', ('timur',)), ('Чистый интерфейс', ('dana', 'marat')))
-BRANCHES = ('Основы JavaScript', 'DOM и события', 'Асинхронность и API', 'React и архитектура')
+BRANCHES = ('Основы языка', 'Работа с DOM и событиями', 'Асинхронность и API', 'Архитектура и деплой')
+GROUP_MONTHS = (1, 2, 1)
+SKILL_COUNTS = {'alex': 5, 'alina': 4, 'timur': 3, 'dana': 2, 'marat': 2, 'sara': 5, 'beka': 3, 'nina': 1}
+PYTHON_SKILLS = (
+    ('Типы данных и коллекции Python', 'rfscVS0vtbw', 0, 'Коллекции'),
+    ('Обработка ошибок и тестирование импорта', 'rfscVS0vtbw', 0, 'Проверка данных'),
+)
+ARCHITECTURE_SKILLS = (
+    ('Компоненты и структура приложения', 'Ke90Tje7VS0', 3, 'Архитектор'),
+    ('Сборка и публикация веб-приложения', 'Ke90Tje7VS0', 3, 'Деплой'),
+)
 PALETTE = ('#673ab7', '#065f73', '#9d3654', '#2b607b', '#28654f')
 
 
@@ -96,8 +106,10 @@ class Showcase:
         return f'/api/v1/media/{pk}'
 
     def seed_people(self):
-        groups = [self.add(StudyGroup, f'group:{i}', name=name, month=2 if i == 1 else 1)
+        groups = [self.add(StudyGroup, f'group:{i}', name=name, month=GROUP_MONTHS[i])
                   for i, name in enumerate(GROUPS)]
+        for group, month in zip(groups, GROUP_MONTHS):
+            StudyGroup.objects.filter(pk=group.pk).exclude(month=month).update(month=month)
         mentor_id = demo_id('user:mentor')
         avatar = self.media('avatar:mentor', 'MENTOR', 0, 'AVATAR', mentor_id)
         self.mentor = self.add(User, 'user:mentor', login='demo_mentor', name='Демо-ментор',
@@ -114,32 +126,54 @@ class Showcase:
                 locked_hash = make_password(password)
             avatar = self.media(f'avatar:{login}', login[:2].upper(), index, 'AVATAR', pk)
             banner = self.media(f'banner:{login}', 'MERTS / ' + login.upper(), index, 'BANNER', pk)
-            self.students[login] = self.add(
+            student = self.students[login] = self.add(
                 User, f'user:{login}', login='demo_' + login, name=name, role=RoleChoices.STUDENT,
                 mentor=self.mentor, study_group=groups[group], group_number=GROUPS[group],
-                current_month=groups[group].month, password_hash=locked_hash, streak_count=streak,
+                current_month=GROUP_MONTHS[group], password_hash=locked_hash, streak_count=streak,
                 streak_freezes=index % 3, deadline_boosters=index % 2, unlocked_avatar_frames=[frame],
                 active_avatar_frame=frame, is_public_portfolio=True, avatar_url=avatar, banner_url=banner,
                 last_active_date=self.now - timedelta(days=8 if streak == 0 else 0),
             )
+            if (student.study_group_id, student.group_number, student.current_month) != (
+                groups[group].pk, GROUPS[group], GROUP_MONTHS[group],
+            ):
+                student.study_group = groups[group]
+                student.group_number = GROUPS[group]
+                student.current_month = GROUP_MONTHS[group]
+                student.save(update_fields=('study_group', 'group_number', 'current_month'))
+
+    def skill(self, group, index, title, video, branch, badge, *, summary='', month=None):
+        key = f'lesson:{group}:{index}'
+        fields = {
+            'title': f'[DEMO] {title}', 'youtube_id': video, 'video_link': f'https://www.youtube.com/watch?v={video}',
+            'group_number': GROUPS[group], 'month': month or GROUP_MONTHS[group], 'order': index % 8 + 1,
+            'lesson_summary': summary, 'skill_branch': BRANCHES[branch], 'skill_badge': badge,
+            'force_unlocked': False,
+        }
+        lesson = self.add(Lesson, key, **fields)
+        Lesson.objects.filter(pk=lesson.pk).exclude(**fields).update(**fields)
+        return lesson
 
     def seed_curriculum(self):
         self.tasks = {}
+        self.skills = {group: [] for group in range(len(GROUPS))}
         for group, (topic, entries) in enumerate(CURRICULUM):
-            month = group + 1
+            month = GROUP_MONTHS[group]
             tasks = []
             for index, (lesson, video, title, description, material, repo, hint) in enumerate(entries):
-                branch = BRANCHES[group * 2 + index // 2]
+                branch = 0 if group == 0 else 1 + index // 2
                 summary = '\n\n'.join((
-                    f'Цель урока «{lesson}» — освоить приёмы ветки «{branch}» и объяснить, какую задачу решает каждый из них.',
+                    f'Цель урока «{lesson}» — освоить приёмы ветки «{BRANCHES[branch]}» и объяснить, какую задачу решает каждый из них.',
                     f'Практика урока. {description}',
                     f'Типичная ловушка. {hint}',
                     'Самопроверка. Сначала придумайте простой вход и ожидаемый результат. Затем проверьте пустой ввод, пограничное значение и повторный запуск.',
                 ))
-                self.add(Lesson, f'lesson:{group}:{index}', title=f'[DEMO] {lesson}', youtube_id=video,
-                         video_link=f'https://www.youtube.com/watch?v={video}', month=month, group_number=GROUPS[group],
-                         order=index + 1, lesson_summary=summary, skill_branch=branch,
-                         skill_badge=('Старт' if index == 0 else 'Практика'), force_unlocked=index == 3)
+                badges = ('Типы', 'Алгоритмы', 'Функции', 'Коллекции') if group == 0 else (
+                    'DOM', 'События', 'Запросы', 'Отмена запроса',
+                )
+                self.skills[group].append(
+                    self.skill(group, index, lesson, video, branch, badges[index], summary=summary),
+                )
                 tasks.append(self.add(
                     Task, f'task:{group}:{index}', title=f'[DEMO] {title}', description=description,
                     group_number=GROUPS[group], month=month, order=index + 1, topic=topic,
@@ -156,6 +190,23 @@ class Showcase:
                 ('Проверка импорта', 'Добавьте тесты для неверных типов, повторяющихся строк и файла без заголовка.'),
             ))
         ]
+
+        basics = CURRICULUM[0][1]
+        web = CURRICULUM[1][1]
+        dom_api = tuple((entry[0], entry[1], branch, badge) for entry, branch, badge in zip(
+            web, (1, 1, 2, 2), ('DOM', 'События', 'Запросы', 'Отмена запроса'),
+        ))
+        review = tuple((entry[0], entry[1], 0, badge) for entry, badge in zip(basics[:2], ('Типы', 'Алгоритмы')))
+        additions = (
+            (*dom_api[:3], ARCHITECTURE_SKILLS[1]),
+            ((*basics[2][:2], 0, 'Функции'), review[1], *ARCHITECTURE_SKILLS),
+            (*PYTHON_SKILLS, *dom_api, *ARCHITECTURE_SKILLS),
+        )
+        for group, entries in enumerate(additions):
+            for index, (title, video, branch, badge) in enumerate(entries, start=len(self.skills[group])):
+                self.skills[group].append(self.skill(group, index, title, video, branch, badge))
+        for index, (title, video, branch, badge) in enumerate(review, start=8):
+            self.skill(1, index, title, video, branch, badge, month=1)
 
     def deadline(self, days):
         date = timezone.localdate(self.now, COURSE_TZ) + timedelta(days=days)
@@ -188,6 +239,16 @@ class Showcase:
                     ai_feedback='Проверьте тесты для пустого набора, повторов и неверного типа входа.' if status != S.SENT else None,
                     reviewed_at=reviewed, ai_reviewed_at=reviewed, created_at=submitted, updated_at=submitted,
                 )
+            # Демонстрационные отметки наставника дополняют показанные в кабинете сдачи.
+            skill_marks = {lesson.pk: SkillStatus.COMPLETED for lesson in self.skills[group][:SKILL_COUNTS[login]]}
+            if login == 'marat':
+                skill_marks[self.skills[group][4].pk] = SkillStatus.ACTIVE
+            overrides = SkillStatusOverride.objects.filter(user=student, lesson__in=self.skills[group])
+            overrides.exclude(lesson_id__in=skill_marks).delete()
+            for lesson_id, status in skill_marks.items():
+                _, created = overrides.update_or_create(user=student, lesson_id=lesson_id, defaults={'status': status})
+                if created:
+                    self.created['SkillStatusOverride'] += 1
             for badge in badges[:2 + index % 5]:
                 self.add(UserAchievement, f'earned:{login}:{badge.code}', user=student, achievement=badge)
             for number, (amount, reason) in enumerate(((220, 'Приветственный бонус'), (25, 'Помощь одногруппникам'), (-10, 'Пропуск вебинара'))):
@@ -297,7 +358,8 @@ def clear_showcase():
         MonthlyScoreArchive.objects.filter(pk__in=[demo_id(f'archive:{login}') for login in logins], user__in=users),
         Achievement.objects.filter(pk__in=[demo_id(f'award:{key}') for key, _ in AWARDS], code__startswith='demo_'),
         Task.objects.filter(pk__in=[demo_id(f'task:{g}:{i}') for g in range(3) for i in range(4)], title__startswith='[DEMO]'),
-        Lesson.objects.filter(pk__in=[demo_id(f'lesson:{g}:{i}') for g in range(2) for i in range(4)], title__startswith='[DEMO]'),
+        Lesson.objects.filter(pk__in=[demo_id(f'lesson:{g}:{i}') for g in range(len(GROUPS)) for i in range(10)],
+                              title__startswith='[DEMO]'),
         users,
         groups,
         MediaAsset.objects.filter(pk__in=media_ids),

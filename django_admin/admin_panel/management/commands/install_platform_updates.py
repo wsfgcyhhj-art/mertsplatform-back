@@ -5,11 +5,11 @@ from django.db import connection, transaction
 
 from admin_panel.models import (
     Hackathon, HackathonSubmission, HackathonTeam, Lesson, LessonCompletion, ScoreAdjustment,
-    ShopProduct, Submission, Task, TaskDeadlineExtension, TutorDailyQuota, User,
+    ShopProduct, SkillStatusOverride, Submission, Task, TaskDeadlineExtension, TutorDailyQuota, User,
 )
 
 
-NEW_TABLES = (TutorDailyQuota, LessonCompletion, Hackathon, HackathonTeam, HackathonSubmission)
+NEW_TABLES = (TutorDailyQuota, LessonCompletion, SkillStatusOverride, Hackathon, HackathonTeam, HackathonSubmission)
 
 
 POSTGRES_ALTER_STATEMENTS = (

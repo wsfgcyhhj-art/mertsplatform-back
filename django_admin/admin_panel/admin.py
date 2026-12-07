@@ -9,7 +9,7 @@ from django.db.models import Count, DateTimeField, IntegerField, OuterRef, Q, Su
 from django.db.models.deletion import ProtectedError
 from django.db.models.functions import Coalesce
 from django.http import HttpResponseNotAllowed
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.html import format_html_join, escape
 from admin_panel.api_utils import validate_safe_url
@@ -19,6 +19,7 @@ import os
 import re
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.utils import unquote
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils import timezone
@@ -38,6 +39,8 @@ from .models import (
     Session,
     PasswordResetTicket,
     StudyGroup,
+    SkillStatus,
+    SkillStatusOverride,
     Lesson,
     Hackathon,
     HackathonStatus,
@@ -87,6 +90,7 @@ from admin_panel.services.settings_service import (
     parse_setting_value,
     validate_telegram_html,
 )
+from admin_panel.services.learning_service import group_lessons, roadmap_branches, roadmap_months
 from admin_panel.services.group_service import (
     parse_month_from_group_name,
     get_study_group_choices,
@@ -697,9 +701,14 @@ class LessonAdmin(GroupSavingAdmin):
     group_lookup = 'group_number'
     form = LessonAdminForm
     list_fullwidth = True
-    list_display = ('title', 'group_badge', 'month', 'order', 'skill_branch', 'force_unlocked', 'youtube_id_click')
+    list_display = ('title', 'group_badge', 'month', 'order', 'skill_branch', 'skill_badge', 'force_unlocked', 'youtube_id_click')
     list_filter = (StudyGroupDropdownFilter, 'month')
-    list_editable = ('month', 'order')
+    list_editable = ('month', 'order', 'skill_branch', 'skill_badge', 'force_unlocked')
+    fieldsets = (
+        ('Урок', {'fields': ('title', 'group_number', 'month', 'video_link', 'youtube_id', 'lesson_summary')}),
+        ('Карта навыков / Skill Tree', {'fields': ('skill_branch', 'skill_badge', 'order', 'force_unlocked')}),
+        ('Даты', {'fields': ('created_at', 'updated_at')}),
+    )
     search_fields = ('title', 'group_number', 'youtube_id')
     ordering = ('month', 'group_number', 'order')
     readonly_fields = ('youtube_id', 'created_at', 'updated_at')
@@ -1020,6 +1029,50 @@ class UserAdmin(GroupSavingAdmin):
         'reevaluate_achievements',
         'send_custom_telegram_message',
     ]
+
+    change_form_template = 'admin/admin_panel/user/change_form.html'
+
+    def render_change_form(self, request, context, add=False, change=False, form_url='', obj=None):
+        if obj and obj.role == RoleChoices.STUDENT:
+            context['skill_months'] = [
+                (month, roadmap_branches(obj, month)) for month in roadmap_months(group_lessons(obj))
+            ]
+            context['skill_statuses'] = SkillStatus.choices
+            context['skill_overrides'] = set(SkillStatusOverride.objects.filter(user=obj)
+                                             .values_list('lesson_id', flat=True))
+        return super().render_change_form(request, context, add, change, form_url, obj)
+
+    @transaction.atomic
+    def save_skill_status(self, request, object_id):
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+        student = get_object_or_404(
+            self.get_queryset(request).select_for_update(), pk=unquote(object_id), role=RoleChoices.STUDENT,
+        )
+
+        overrides = SkillStatusOverride.objects.filter(user=student)
+        status, _, lesson_id = request.POST['skill_action'].partition(':')
+        if status == 'RECALCULATE' and not lesson_id:
+            overrides.delete()
+        else:
+            lesson = get_object_or_404(group_lessons(student), pk=lesson_id)
+            if not any(node['lessonId'] == lesson.pk for branch in roadmap_branches(student, lesson.month)
+                       for node in branch['nodes']):
+                raise PermissionDenied
+            if status == 'RECALCULATE':
+                overrides.filter(lesson=lesson).delete()
+            elif status in SkillStatus.values:
+                SkillStatusOverride.objects.update_or_create(user=student, lesson=lesson, defaults={'status': status})
+            else:
+                raise PermissionDenied
+        self.log_change(request, student, f'Карта навыков: {status} {lesson_id}'.strip())
+        self.message_user(request, 'Карта навыков обновлена.', level=messages.SUCCESS)
+        return redirect(request.path + '#student-skills')
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        if request.method == 'POST' and 'skill_action' in request.POST:
+            return self.save_skill_status(request, object_id)
+        return super().change_view(request, object_id, form_url, extra_context)
 
     def delete_model(self, request, obj):
         try:

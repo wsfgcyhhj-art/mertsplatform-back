@@ -331,6 +331,23 @@ class LessonCompletion(models.Model):
         constraints = [models.UniqueConstraint(fields=('user', 'lesson'), name='lesson_completion_unique')]
 
 
+class SkillStatus(models.TextChoices):
+    COMPLETED = 'COMPLETED', 'Пройдено'
+    ACTIVE = 'ACTIVE', 'Текущий'
+    LOCKED = 'LOCKED', 'Закрыто'
+
+
+class SkillStatusOverride(models.Model):
+    user = models.ForeignKey(User, models.CASCADE)
+    lesson = models.ForeignKey(Lesson, models.CASCADE)
+    status = models.CharField(max_length=9, choices=SkillStatus.choices)
+
+    class Meta:
+        managed = False
+        db_table = 'SkillStatusOverride'
+        constraints = [models.UniqueConstraint(fields=('user', 'lesson'), name='skill_override_unique')]
+
+
 class TutorDailyQuota(models.Model):
     user = models.OneToOneField(User, models.CASCADE, primary_key=True)
     day = models.DateField()
