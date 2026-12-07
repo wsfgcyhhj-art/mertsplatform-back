@@ -1,0 +1,1282 @@
+[
+  {
+    "method": "GET",
+    "normalizedPath": "/api/assistant/v1/conversations",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/assistant/v1/conversations"
+    ],
+    "queryKeys": [
+      "limit",
+      "offset"
+    ],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "total": "number",
+      "items": [
+        {
+          "id": "string",
+          "role": "string(student)",
+          "created_at": "string",
+          "preview": "string",
+          "last_message_at": "string(2026-10-22T06:18:16.642720+00:00)"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/assistant/v1/health",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/assistant/v1/health"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "status": "string",
+      "llm_configured": "boolean",
+      "student_llm_configured": "boolean"
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/chats/v1",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/chats/v1"
+    ],
+    "queryKeys": [
+      "limit",
+      "offset"
+    ],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "total": "number",
+      "data": [
+        {
+          "id": "string",
+          "name": "string(Сагынбек  Канат)",
+          "description": "null",
+          "created_at": "string",
+          "updated_at": "string",
+          "participants": [
+            {
+              "id": "string",
+              "joined_at": "string",
+              "removed_at": "null",
+              "role": "string(member)",
+              "user": {
+                "id": "string",
+                "username": "<REDACTED>",
+                "full_name": "<REDACTED>",
+                "photo": "string",
+                "is_curator": "boolean(false)",
+                "is_teacher": "boolean(false)",
+                "is_student": "boolean(true)",
+                "is_mentor": "boolean(true)"
+              },
+              "user_role": "string(mentor)"
+            }
+          ],
+          "is_group": "boolean(false)",
+          "peer": {
+            "id": "string",
+            "username": "<REDACTED>",
+            "full_name": "<REDACTED>",
+            "photo": "null",
+            "is_curator": "boolean(false)",
+            "is_teacher": "boolean(false)",
+            "is_student": "boolean(true)",
+            "is_mentor": "boolean(false)"
+          },
+          "unread_count": "number(0)",
+          "last_message": {
+            "id": "string",
+            "content": "string",
+            "sender": {
+              "id": "string",
+              "joined_at": "string",
+              "removed_at": "null",
+              "role": "string(member)",
+              "user": {
+                "id": "string",
+                "username": "<REDACTED>",
+                "full_name": "<REDACTED>",
+                "photo": "null",
+                "is_curator": "boolean(false)",
+                "is_teacher": "boolean(false)",
+                "is_student": "boolean(true)",
+                "is_mentor": "boolean(false)"
+              },
+              "user_role": "string(student)"
+            },
+            "chat_id": "string",
+            "status": "string(read)",
+            "created_at": "string",
+            "updated_at": "string",
+            "is_edited": "boolean(false)",
+            "is_pinned": "<REDACTED>",
+            "replied_message": "null",
+            "attachments": [
+              "empty"
+            ],
+            "mentions": [
+              "empty"
+            ],
+            "mention_all": "null"
+          },
+          "read_only": "boolean(false)",
+          "is_muted": "boolean(false)",
+          "muted_until": "null"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/chats/v1/{uuid}",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/chats/v1/dbdcf449-8ad4-423d-835f-e96225207baf"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "id": "string",
+      "name": "string",
+      "description": "null",
+      "created_at": "string",
+      "updated_at": "string",
+      "participants": [
+        {
+          "id": "string",
+          "joined_at": "string",
+          "removed_at": "null",
+          "role": "string",
+          "user": {
+            "id": "string",
+            "username": "string",
+            "full_name": "string",
+            "photo": "null",
+            "is_curator": "boolean",
+            "is_teacher": "boolean",
+            "is_student": "boolean",
+            "is_mentor": "boolean"
+          },
+          "user_role": "string"
+        }
+      ],
+      "is_group": "boolean",
+      "peer": "null",
+      "unread_count": "number",
+      "last_message": "null",
+      "read_only": "boolean",
+      "is_muted": "boolean",
+      "muted_until": "null"
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/chats/v1/unread-total",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/chats/v1/unread-total"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "messages": "number",
+      "chats": "number"
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/geekcoin/v1/mentor/geekcoin",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/geekcoin/v1/mentor/geekcoin"
+    ],
+    "queryKeys": [
+      "status",
+      "limit"
+    ],
+    "statuses": [
+      200
+    ],
+    "schema": [
+      {
+        "id": "string",
+        "help_request_id": "null",
+        "ls_homework_id": "string",
+        "mentor_id": "string",
+        "mentor_full_name": "<REDACTED>",
+        "geekcoin_id": "string",
+        "geekcoin": {
+          "id": "string",
+          "student_id": "string",
+          "student_full_name": "<REDACTED>",
+          "month_id": "string",
+          "amount": "number",
+          "created_at": "string",
+          "is_deleted": "boolean(false)",
+          "is_spent": "boolean(true)"
+        },
+        "status": "string(Отправлен)",
+        "group_name": "string(Geeks 36-T01102026)",
+        "month_number": "number(2)",
+        "lesson_number": "number",
+        "cancel_description": "null",
+        "withdrawal_id": "null",
+        "withdrawal": "null",
+        "created_at": "string",
+        "updated_at": "string",
+        "is_deleted": "boolean(false)"
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/geekcoin/v1/student/geekcoin/month/{uuid}",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/geekcoin/v1/student/geekcoin/month/a2085f8f-6460-4cca-ab7a-fa24ba2bfb47"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": [
+      {
+        "id": "string",
+        "student_id": "string",
+        "student_full_name": "<REDACTED>",
+        "month_id": "string",
+        "transaction": "null",
+        "amount": "number",
+        "created_at": "string",
+        "updated_at": "string",
+        "is_deleted": "boolean(false)",
+        "is_spent": "boolean(false)"
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/messages/v1",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/messages/v1"
+    ],
+    "queryKeys": [
+      "chat_id"
+    ],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "data": [
+        {
+          "id": "string",
+          "content": "string",
+          "sender": {
+            "id": "string",
+            "joined_at": "string",
+            "removed_at": "string",
+            "role": "string(member)",
+            "user": {
+              "id": "string",
+              "username": "<REDACTED>",
+              "full_name": "<REDACTED>",
+              "photo": "null",
+              "is_curator": "boolean(false)",
+              "is_teacher": "boolean(true)",
+              "is_student": "boolean(false)",
+              "is_mentor": "boolean(false)"
+            },
+            "user_role": "string(teacher)"
+          },
+          "chat_id": "string",
+          "status": "string(read)",
+          "created_at": "string",
+          "updated_at": "string",
+          "is_edited": "boolean(false)",
+          "is_pinned": "boolean(false)",
+          "replied_message": "null",
+          "attachments": [
+            "empty"
+          ],
+          "mentions": [
+            "empty"
+          ],
+          "mention_all": "null"
+        }
+      ],
+      "last_read_message_id": "string(ee5a47da-1058-4d4b-88e4-a0748964a608)"
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/messages/v1/pinned",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/messages/v1/pinned"
+    ],
+    "queryKeys": [
+      "chat_id"
+    ],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "data": [
+        "empty"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/notification/v1/notification/history",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/notification/v1/notification/history"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": [
+      {
+        "id": "string",
+        "user_id": "string",
+        "subject": "string",
+        "body": "null",
+        "baner": "null",
+        "add_data": {
+          "status": "string(new_lesson_hw)",
+          "group_id": "string",
+          "lesson_id": "string",
+          "group_name": "string(Geeks 70-2B31072026)",
+          "lesson_hw_id": "string",
+          "lesson_number": "string"
+        },
+        "is_read": "boolean(false)",
+        "created_at": "string"
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/notification/v1/push/public-key",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/notification/v1/push/public-key"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "public_key": "string",
+      "enabled": "boolean(true)"
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/auth/profile/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/auth/profile/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "message": "string",
+      "user": {
+        "id": "string",
+        "student_id": "string",
+        "curator_id": "null",
+        "cashier_id": "null",
+        "administrator_id": "null",
+        "mentor_id": "string",
+        "filial_id": "string",
+        "username": "string",
+        "full_name": "string",
+        "photo": "string",
+        "telegram": "string",
+        "requisite": "string",
+        "email": "<REDACTED>",
+        "phone": "<REDACTED>",
+        "is_active": "boolean",
+        "is_deleted": "boolean",
+        "is_staff": "boolean",
+        "is_teacher": "boolean",
+        "is_cashier": "boolean",
+        "is_administrator": "boolean",
+        "is_student": "boolean",
+        "is_mentor": "boolean",
+        "is_curator": "boolean",
+        "is_manager": "boolean",
+        "is_guest": "boolean",
+        "is_supreme": "boolean",
+        "is_welcome_letter": "boolean",
+        "balance": "string",
+        "document": [
+          {
+            "document": "string",
+            "document_name": "string",
+            "document_pdf": "string"
+          }
+        ],
+        "role": "string",
+        "groups": [
+          {
+            "id": "string",
+            "title": "string",
+            "course": "string",
+            "is_graduated": "boolean"
+          }
+        ]
+      },
+      "status": "string",
+      "default_group": {
+        "id": "string",
+        "title": "string",
+        "is_default": "null"
+      },
+      "filial": "string",
+      "is_binance_student": "boolean",
+      "is_binance_admin": "boolean",
+      "please_make_payment": "boolean",
+      "active_module": "string",
+      "certificates": [
+        {
+          "certificate": "string",
+          "certificate_name": "string"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "normalizedPath": "/api/v1/auth/signin/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/auth/signin/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      400,
+      200
+    ],
+    "schema": {
+      "message": "string",
+      "detail": "string",
+      "code": "<REDACTED>"
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/combined/default_groups/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/combined/default_groups/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "count": "number",
+      "next": "null",
+      "previous": "null",
+      "results": [
+        {
+          "id": "string",
+          "title": "string",
+          "is_default": "boolean"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/combined/lesson-s-homework/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/combined/lesson-s-homework/"
+    ],
+    "queryKeys": [
+      "limit"
+    ],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "count": "number(5)",
+      "next": "null",
+      "previous": "null",
+      "lesson_numbers": [
+        "empty"
+      ],
+      "results": [
+        {
+          "id": "string",
+          "title": "string(Урок №5)",
+          "month": "string",
+          "topic": "string",
+          "deadline": "string",
+          "is_deleted": "boolean(false)",
+          "status": "string(Новое домашнее задание)",
+          "dynamic_status": "string(Новое домашнее задание)",
+          "help_request_status": "null",
+          "help_request_mentor": "null",
+          "lesson_id": "string"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/combined/lesson/{uuid}/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/combined/lesson/8d080de9-7a29-4c8c-b518-34ae548d787e/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "id": "string",
+      "title": "string(Урок №5)",
+      "number": "number",
+      "topic": "string",
+      "module": {
+        "id": "string",
+        "title": "string(Месяц №5)",
+        "number": "number",
+        "groups": {
+          "id": "string",
+          "title": "string(Geeks 70-2B31072026)",
+          "course": {
+            "id": "string",
+            "title": "string(Backend)",
+            "is_deleted": "boolean(false)"
+          },
+          "is_graduated": "boolean(false)",
+          "is_deleted": "boolean(false)"
+        },
+        "teacher": "string",
+        "start_date": "string",
+        "end_date": "string",
+        "can_send_homework": "boolean(true)"
+      },
+      "record": "null",
+      "links": [
+        {
+          "id": "string",
+          "link_type": "string(Zoom)",
+          "link": "string"
+        }
+      ],
+      "lesson_links": [
+        "empty"
+      ],
+      "files": [
+        "empty"
+      ],
+      "is_pasted": "boolean(false)",
+      "ls_homeworks": {
+        "id": "string",
+        "title": "string(Урок №5)",
+        "topic": "string",
+        "record": "null",
+        "deadline": "string",
+        "hw_description": "string",
+        "files": [
+          "empty"
+        ],
+        "links": [
+          "empty"
+        ],
+        "is_sent": "boolean(false)",
+        "help_request_status": "null",
+        "help_request_mentor": "null"
+      },
+      "recorded_links": [
+        {
+          "link": "string"
+        }
+      ],
+      "homeworks": [
+        "empty"
+      ],
+      "online": "boolean(false)",
+      "online_video_url": "null",
+      "youtube_url": "null",
+      "video_source": "null",
+      "course_video": {
+        "id": "string",
+        "title": "string(ViewSets и routers в Django Rest, Пагинация, Фильтрация;)",
+        "video_source": "string",
+        "online_video_url": "null",
+        "youtube_url": "string"
+      },
+      "has_quiz": "boolean(false)",
+      "quiz_attempted": "boolean(false)",
+      "status": "string(Новое домашнее задание)",
+      "dynamic_status": "string(Новое домашнее задание)"
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/combined/modules/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/combined/modules/"
+    ],
+    "queryKeys": [
+      "limit"
+    ],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "count": "number(6)",
+      "next": "null",
+      "previous": "null",
+      "results": [
+        {
+          "id": "string",
+          "title": "string(Месяц №1)",
+          "number": "number",
+          "groups": {
+            "id": "string",
+            "title": "string(Geeks 70-2B31072026)",
+            "course": {
+              "id": "string",
+              "title": "string(Backend)",
+              "is_deleted": "boolean(false)"
+            },
+            "is_graduated": "boolean(false)",
+            "is_deleted": "boolean(false)"
+          },
+          "status": "string(past)",
+          "start_date": "string",
+          "end_date": "string",
+          "is_payed": "boolean(true)",
+          "teacher_id": "string",
+          "teacher_full_name": "<REDACTED>"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/combined/schedule/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/combined/schedule/"
+    ],
+    "queryKeys": [
+      "group"
+    ],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "data": {
+        "course": {
+          "from": "string",
+          "to": "string"
+        },
+        "lessons": [
+          {
+            "id": "string",
+            "title": "string(Урок №8)",
+            "date": "string",
+            "time": "string",
+            "classroom": {
+              "room": "number",
+              "floor": "string"
+            },
+            "is_pasted": "boolean(false)",
+            "lesson_type": "string(Оффлайн)",
+            "lesson_desc": "null"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/combined/tables/attandance-table/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/combined/tables/attandance-table/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "ordering": [
+        "string"
+      ],
+      "Месяц №1": [
+        "string"
+      ],
+      "Месяц №2": [
+        "string"
+      ],
+      "Месяц №3": [
+        "string"
+      ],
+      "Месяц №4": [
+        "string"
+      ],
+      "Месяц №5": [
+        "string"
+      ],
+      "Месяц №6": [
+        "string"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/combined/tables/grade-table/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/combined/tables/grade-table/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": [
+      {
+        "ordering": [
+          "string"
+        ],
+        "Месяц №1": [
+          "number"
+        ],
+        "Месяц №2": [
+          "number"
+        ],
+        "Месяц №3": [
+          "number"
+        ],
+        "Месяц №4": [
+          "number"
+        ]
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/combined/tables/test-table/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/combined/tables/test-table/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "Месяц №1": {
+        "Контрольная работа №1": "number",
+        "Комментарий 1": "string",
+        "Контрольная работа №2": "number",
+        "Комментарий 2": "string",
+        "Общий балл": "number"
+      },
+      "Месяц №2": {
+        "Контрольная работа №1": "number",
+        "Комментарий 1": "string",
+        "Контрольная работа №2": "number",
+        "Комментарий 2": "null",
+        "Общий балл": "number"
+      },
+      "Месяц №3": {
+        "Контрольная работа №1": "number",
+        "Комментарий 1": "string",
+        "Контрольная работа №2": "number",
+        "Комментарий 2": "string",
+        "Общий балл": "number"
+      },
+      "Месяц №4": {
+        "Контрольная работа №1": "number",
+        "Комментарий 1": "string",
+        "Контрольная работа №2": "number",
+        "Комментарий 2": "string",
+        "Общий балл": "number"
+      },
+      "Месяц №5": {
+        "Контрольная работа №1": "number",
+        "Комментарий 1": "null",
+        "Контрольная работа №2": "number",
+        "Комментарий 2": "null",
+        "Общий балл": "number"
+      },
+      "Месяц №6": {
+        "Контрольная работа №1": "number",
+        "Комментарий 1": "null",
+        "Контрольная работа №2": "number",
+        "Комментарий 2": "null",
+        "Общий балл": "number"
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/combined/tests/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/combined/tests/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "count": "number(0)",
+      "next": "null",
+      "previous": "null",
+      "results": [
+        "empty"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/curator/students/{uuid}/month_results/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/curator/students/dbdcf449-8ad4-423d-835f-e96225207baf/month_results/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "message": "string",
+      "detail": "string",
+      "code": "<REDACTED>"
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/geeks-shop/order/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/geeks-shop/order/"
+    ],
+    "queryKeys": [
+      "offset",
+      "limit",
+      "q"
+    ],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "count": "number(1)",
+      "next": "null",
+      "previous": "null",
+      "results": [
+        {
+          "id": "string",
+          "status": "string(Заказ отменен)",
+          "total_price_head": "string",
+          "total_price_gc": "string",
+          "order_date": "string",
+          "items": [
+            {
+              "id": "string",
+              "title": "string(Худи Geeks)",
+              "price_head": "string",
+              "price_gc": "string",
+              "quantity": "number",
+              "confirm_quantity": "number"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/geeks-shop/order/items/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/geeks-shop/order/items/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "id": "string",
+      "status": "null",
+      "balance": "string",
+      "total_price_head": "string",
+      "total_price_gc": "string",
+      "items": [
+        "empty"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/geeks-shop/products/list/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/geeks-shop/products/list/"
+    ],
+    "queryKeys": [
+      "offset",
+      "limit"
+    ],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "count": "number(38)",
+      "next": "string",
+      "previous": "null",
+      "results": [
+        {
+          "id": "string",
+          "title": "string(Худи Geeks)",
+          "description": "string(Фирменный мерч Geeks)",
+          "price_head": "string",
+          "price_gc": "string",
+          "image": "string",
+          "quantity": "number",
+          "is_deleted": "boolean(false)"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/main/instructions",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/main/instructions"
+    ],
+    "queryKeys": [
+      "offset",
+      "limit"
+    ],
+    "statuses": [
+      301
+    ],
+    "schema": null
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/main/instructions/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/main/instructions/"
+    ],
+    "queryKeys": [
+      "offset",
+      "limit"
+    ],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "count": "number(8)",
+      "next": "null",
+      "previous": "null",
+      "results": [
+        {
+          "id": "string",
+          "url": "string",
+          "name": "string(Основные моменты курса UX/UI)",
+          "description": "null",
+          "created_at": "string",
+          "updated_at": "string"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/main/news/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/main/news/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "count": "number",
+      "next": "null",
+      "previous": "null",
+      "total": {},
+      "results": [
+        {
+          "id": "string",
+          "title": "string",
+          "title_ru": "string",
+          "title_ky": "null",
+          "description": "string",
+          "description_ru": "string",
+          "description_ky": "null",
+          "image": "string",
+          "image_ru": "string",
+          "image_ky": "null",
+          "created_at": "string",
+          "view_count": "number"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/main/referral/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/main/referral/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "id": "string",
+      "description": "string",
+      "image": "string",
+      "steps": [
+        {
+          "id": "string",
+          "description": "string"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/main/suggestions/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/main/suggestions/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "url": "string"
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/main/teams/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/main/teams/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": [
+      {
+        "id": "string",
+        "full_name": "string",
+        "position": "string",
+        "image": "string"
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/mentor/help/help_requests/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/mentor/help/help_requests/"
+    ],
+    "queryKeys": [
+      "limit",
+      "status"
+    ],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "count": "number(0)",
+      "next": "null",
+      "previous": "null",
+      "results": [
+        "empty"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/mentor/profile/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/mentor/profile/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "message": "string(Данные профиля упешно получены)",
+      "user": {
+        "id": "string",
+        "student_id": "string",
+        "rating": "string",
+        "user_id": "string",
+        "full_name": "<REDACTED>",
+        "requisite": "<REDACTED>",
+        "balance": "number",
+        "is_supreme": "boolean(false)",
+        "is_techmentor": "boolean(false)",
+        "is_available": "boolean(true)",
+        "courses": [
+          "string"
+        ],
+        "created_at": "string"
+      },
+      "status": "string(ok)"
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/students/current-stream/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/students/current-stream/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "count": "number",
+      "next": "null",
+      "previous": "null",
+      "lesson": "null",
+      "stream": "null",
+      "results": [
+        "empty"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/students/discount_regulation/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/students/discount_regulation/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": [
+      {
+        "id": "string",
+        "amount": "number",
+        "max_hw_point": "number(80)",
+        "min_hw_point": "number(76)",
+        "max_test_point": "number(100)",
+        "min_test_point": "number(95)",
+        "min_attandance_count": "number(8)"
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/students/education_plan/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/students/education_plan/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "count": "number(6)",
+      "next": "null",
+      "previous": "null",
+      "results": [
+        {
+          "id": "string",
+          "month": "number(1)",
+          "title": "string(Основы Python + AI)",
+          "plan": "string"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/students/next_lesson/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/students/next_lesson/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "date": "string",
+      "id": "string"
+    }
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/students/quizzes/pending/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/students/quizzes/pending/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": [
+      "empty"
+    ]
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/api/v1/students/roadmap/{uuid}/group/{uuid}/",
+    "exampleUrls": [
+      "https://online.geeks.kg/api/v1/students/roadmap/4c392ed4-81f5-448c-8956-c2e85b2a45a8/group/dbdcf449-8ad4-423d-835f-e96225207baf/"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      200
+    ],
+    "schema": {
+      "progress_distribution": [
+        {
+          "month": "number",
+          "status": "string",
+          "percentage": "number",
+          "completed_lessons": "number"
+        }
+      ],
+      "lesson_per_week": "number",
+      "months_count": "number",
+      "current_month": "number"
+    }
+  },
+  {
+    "method": "POST",
+    "normalizedPath": "/cdn-cgi/rum",
+    "exampleUrls": [
+      "https://online.geeks.kg/cdn-cgi/rum"
+    ],
+    "queryKeys": [],
+    "statuses": [
+      204
+    ],
+    "schema": null
+  },
+  {
+    "method": "GET",
+    "normalizedPath": "/embed",
+    "exampleUrls": [
+      "https://noembed.com/embed"
+    ],
+    "queryKeys": [
+      "url"
+    ],
+    "statuses": [
+      200
+    ],
+    "schema": null
+  }
+]
