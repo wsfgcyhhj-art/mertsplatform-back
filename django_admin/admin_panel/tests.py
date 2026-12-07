@@ -3396,6 +3396,37 @@ class LearningModulesTestCase(TransactionTestCase):
                          [(group_lesson.pk, 'COMPLETED'), (shared_lesson.pk, 'ACTIVE')])
         self.assertEqual([[task['id'] for task in node['tasks']] for node in nodes], [[scoped.pk], [shared.pk]])
 
+    def test_hackathon_visibility_for_students_and_admin(self):
+        from datetime import timedelta
+
+        from admin_panel.models import Hackathon
+
+        now = timezone.now()
+        open_event = Hackathon.objects.create(title='Общий', starts_at=now, ends_at=now + timedelta(hours=1))
+        scoped_event = Hackathon.objects.create(title='Групповой', allowed_groups=['js-01'],
+                                                starts_at=now, ends_at=now + timedelta(hours=1))
+        outsider = User.objects.create(login='other-group', group_number='py-01')
+        ungrouped = User.objects.create(login='no-group')
+        admin = User.objects.create(login='hackathon-admin', role=RoleChoices.ADMIN, group_number='py-01')
+        path = '/api/v1/hackathons'
+        self.api.force_authenticate(None)
+        self.assertEqual(self.api.get(path).status_code, 401)
+        self.assertEqual(self.api.get(f'{path}/{open_event.pk}').status_code, 401)
+
+        for user, sees_scoped in ((self.student, True), (outsider, False), (ungrouped, False), (admin, True)):
+            with self.subTest(role=user.role, group=user.group_number):
+                self.api.force_authenticate(user)
+                response = self.api.get(path)
+                self.assertEqual(response.status_code, 200)
+                expected_ids = {open_event.pk, scoped_event.pk} if sees_scoped else {open_event.pk}
+                self.assertEqual({event['id'] for event in response.json()['hackathons']}, expected_ids)
+                self.assertEqual(self.api.get(f'{path}/{open_event.pk}').status_code, 200)
+                self.assertEqual(self.api.get(f'{path}/{scoped_event.pk}').status_code, 200 if sees_scoped else 404)
+
+        self.api.force_authenticate(admin)
+        self.assertEqual(self.api.post(f'{path}/{open_event.pk}/register-team').status_code, 403)
+        self.assertEqual(self.api.post(f'{path}/{open_event.pk}/submit').status_code, 403)
+
     def test_hackathon_registration_deadline_judging_and_coin_only_prizes(self):
         from datetime import timedelta
         from unittest.mock import patch
@@ -3598,9 +3629,14 @@ class LearningModulesTestCase(TransactionTestCase):
         self.assertEqual(self.client.get('/api/v1/public/portfolio/demo_alex').status_code, 200)
         self.assertFalse(TelegramOutbox.objects.exists())
 
+        demo_events = dict(Hackathon.objects.values_list('pk', 'allowed_groups'))
+        self.assertEqual(len(demo_events), 3)
+        self.assertEqual(list(demo_events.values()), [[], [], []])
+        Hackathon.objects.filter(pk__in=demo_events).update(allowed_groups=['demo-01'])
         output = io.StringIO()
         call_command('seed_demo_data', stdout=output)
         self.assertIn('Создано всего: 0', output.getvalue())
+        self.assertEqual(dict(Hackathon.objects.values_list('pk', 'allowed_groups')), demo_events)
         self.assertEqual(self.api.get('/api/v1/shop/products?search=[DEMO]').json()['products'], [])
         demo_product = ShopProduct.objects.filter(metadata__demoShowcase=True).first()
         self.assertEqual(self.api.post('/api/v1/shop/orders', {'productId': demo_product.pk}, format='json').status_code, 404)

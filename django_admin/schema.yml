@@ -605,7 +605,7 @@ paths:
   /api/v1/hackathons:
     get:
       operationId: hackathons_list
-      summary: Хакатоны учебной группы
+      summary: Доступные хакатоны
       tags:
       - v1
       security:

@@ -12,17 +12,19 @@ class HackathonConflict(APIException):
     status_code = 409
 
 
-def can_enter(hackathon, student):
+def can_enter(hackathon, user):
+    if user.role == RoleChoices.ADMIN:
+        return True
     if not isinstance(hackathon.allowed_groups, list):
         return False
     allowed = {normalize_group_number(group) for group in hackathon.allowed_groups if isinstance(group, str)}
-    return not hackathon.allowed_groups or normalize_group_number(student.group_number) in allowed - {''}
+    return not hackathon.allowed_groups or normalize_group_number(user.group_number) in allowed - {''}
 
 
-def find_hackathon(hackathon_id, student, *, lock=False):
+def find_hackathon(hackathon_id, user, *, lock=False):
     queryset = Hackathon.objects.select_for_update() if lock else Hackathon.objects.all()
     hackathon = queryset.filter(pk=hackathon_id).first()
-    if hackathon is None or not can_enter(hackathon, student):
+    if hackathon is None or not can_enter(hackathon, user):
         raise NotFound('Хакатон недоступен.')
     return hackathon
 

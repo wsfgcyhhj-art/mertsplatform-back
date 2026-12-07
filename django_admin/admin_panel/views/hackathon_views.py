@@ -131,8 +131,8 @@ class StudentHackathonView(APIView):
             raise PermissionDenied('Раздел хакатонов доступен студентам.')
 
 
-class HackathonListView(StudentHackathonView):
-    @extend_schema(operation_id='hackathons_list', summary='Хакатоны учебной группы', responses=HackathonListSerializer)
+class HackathonListView(APIView):
+    @extend_schema(operation_id='hackathons_list', summary='Доступные хакатоны', responses=HackathonListSerializer)
     def get(self, request):
         now = timezone.now()
         membership = {
@@ -144,7 +144,7 @@ class HackathonListView(StudentHackathonView):
         return Response(HackathonListSerializer({'hackathons': events}).data)
 
 
-class HackathonDetailView(StudentHackathonView):
+class HackathonDetailView(APIView):
     @extend_schema(operation_id='hackathons_retrieve', summary='Кейс, команды и результаты хакатона', responses={200: HackathonDetailSerializer, 404: HackathonErrorSerializer})
     def get(self, request, hackathon_id):
         event = find_hackathon(hackathon_id, request.user)
@@ -162,7 +162,7 @@ class HackathonDetailView(StudentHackathonView):
                 for team in teams if hasattr(team, 'solution') and team.solution.place is not None
             ], key=lambda winner: winner['place'])
         candidates = []
-        if my_team is None and event.status_at(now) == HackathonStatus.ACTIVE:
+        if request.user.role == RoleChoices.STUDENT and my_team is None and event.status_at(now) == HackathonStatus.ACTIVE:
             occupied = {member.pk for team in teams for member in team.members.all()}
             candidates = [participant_data(user, request) for user in groupmates(request.user).exclude(pk__in=occupied)]
         team_status = None

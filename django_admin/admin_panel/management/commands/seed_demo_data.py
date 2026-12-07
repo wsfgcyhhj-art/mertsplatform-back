@@ -224,9 +224,12 @@ class Showcase:
                 Hackathon, f'event:{key}', title=f'[DEMO] {title}', description='Практический спринт для учебных групп.',
                 case_brief='Соберите прототип сервиса учебных материалов. Покажите мобильный интерфейс, поиск и пустое состояние. В питче объясните решения команды.',
                 starts_at=self.now + timedelta(days=start), ends_at=self.now + timedelta(days=end),
-                allowed_groups=list(GROUPS), status=status,
+                allowed_groups=[], status=status,
                 prize_1_coins=prizes[0], prize_2_coins=prizes[1], prize_3_coins=prizes[2],
             )
+            if event.allowed_groups != []:
+                event.allowed_groups = []
+                event.save(update_fields=['allowed_groups'])
             if key == 'weekend':
                 continue
             for index, (name, logins) in enumerate(TEAMS):
