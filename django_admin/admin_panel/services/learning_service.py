@@ -25,7 +25,15 @@ def roadmap_branches(user):
     from admin_panel.models import LessonCompletion, Submission, SubmissionStatusChoices
 
     month = max(1, user.current_month or 1)
-    tasks = list(current_tasks(user))
+    group = normalize_group_number(user.group_number)
+    lessons = list(visible_lessons(user).filter(month=month).order_by('order', 'created_at', 'id'))
+    shared_orders = {lesson.order for lesson in lessons if normalize_group_number(lesson.group_number) == 'all'}
+    group_orders = {lesson.order for lesson in lessons if normalize_group_number(lesson.group_number) != 'all'}
+    replaced_orders = shared_orders & group_orders
+    tasks = [
+        task for task in current_tasks(user)
+        if task.order not in replaced_orders or normalize_group_number(task.group_number) == group
+    ]
     latest_status = {}
     for task_id, status in Submission.objects.filter(user=user, task_id__in=[task.pk for task in tasks]).order_by(
         'task_id', '-version', '-created_at', '-id',
@@ -42,7 +50,9 @@ def roadmap_branches(user):
 
     branches = defaultdict(list)
     opened = False
-    for lesson in visible_lessons(user).filter(month=month).order_by('order', 'created_at', 'id'):
+    for lesson in lessons:
+        if lesson.order in replaced_orders and normalize_group_number(lesson.group_number) == 'all':
+            continue
         linked = tasks_by_order[lesson.order]
         required = [task for task in linked if not task['isBonus']]
         accepted = sum(task['submissionStatus'] == SubmissionStatusChoices.ACCEPTED for task in required)

@@ -3379,6 +3379,23 @@ class LearningModulesTestCase(TransactionTestCase):
         self.assertEqual(self.api.post(f'/api/v1/lessons/{second.pk}/complete').status_code, 204)
         self.assertEqual(nodes()[1]['status'], 'COMPLETED')
 
+    def test_roadmap_group_lesson_replaces_shared_slot_and_assignments(self):
+        Lesson.objects.create(title='Общий урок', order=1, group_number='ALL')
+        group_lesson = Lesson.objects.create(title='Урок группы', order=1, group_number='js-01')
+        shared_lesson = Lesson.objects.create(title='Следующий общий урок', order=2, group_number='ALL')
+        Task.objects.create(title='Общее ДЗ', description='ТЗ', topic='JS', group_number=None, order=1)
+        scoped = Task.objects.create(title='ДЗ группы', description='ТЗ', topic='JS', group_number='js-01', order=1)
+        shared = Task.objects.create(title='Общее ДЗ 2', description='ТЗ', topic='JS', group_number='ALL', order=2)
+        Submission.objects.create(user=self.student, task=scoped, status=SubmissionStatusChoices.ACCEPTED,
+                                  solution_link='https://github.com/example/repo')
+
+        response = self.api.get('/api/v1/roadmap')
+        self.assertEqual(response.status_code, 200)
+        nodes = [node for branch in response.json()['branches'] for node in branch['nodes']]
+        self.assertEqual([(node['lessonId'], node['status']) for node in nodes],
+                         [(group_lesson.pk, 'COMPLETED'), (shared_lesson.pk, 'ACTIVE')])
+        self.assertEqual([[task['id'] for task in node['tasks']] for node in nodes], [[scoped.pk], [shared.pk]])
+
     def test_hackathon_registration_deadline_judging_and_coin_only_prizes(self):
         from datetime import timedelta
         from unittest.mock import patch
