@@ -635,3 +635,48 @@ class TelegramWebAppLinkView(APIView):
         })
         set_auth_cookies(request, response, refresh_token)
         return response
+
+
+class SwitchRoleRequestSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=RoleChoices.choices)
+
+
+class SwitchRoleResponseSerializer(serializers.Serializer):
+    activeRole = serializers.CharField()
+    availableRoles = serializers.ListField(child=serializers.CharField())
+    user = UserProfileSerializer()
+
+
+class SwitchRoleView(APIView):
+    from rest_framework.permissions import IsAuthenticated
+    permission_classes = (IsAuthenticated,)
+    serializer_class = SwitchRoleRequestSerializer
+
+    @extend_schema(
+        operation_id="auth_switch_role",
+        summary="Переключение активной роли пользователя в интерфейсе",
+        request=SwitchRoleRequestSerializer,
+        responses={200: SwitchRoleResponseSerializer, 400: ErrorResponseSerializer, 403: ErrorResponseSerializer},
+    )
+    @transaction.atomic
+    def post(self, request):
+        from admin_panel.services.rbac_service import canonical_role, get_available_roles
+        ser = SwitchRoleRequestSerializer(data=request.data)
+        if not ser.is_valid():
+            return Response({"statusCode": 400, "error": "Bad Request", "message": ser.errors}, status=400)
+        target_role = canonical_role(ser.validated_data['role'])
+        user = User.objects.select_for_update().get(pk=request.user.pk)
+        available = get_available_roles(user)
+        if target_role not in available:
+            return Response(
+                {"statusCode": 403, "error": "Forbidden", "message": "Role switch not allowed"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        user.active_role = target_role
+        user.save(update_fields=['active_role', 'updated_at'])
+        user_data = UserProfileSerializer(user, context={'request': request}).data
+        return Response({
+            "activeRole": target_role,
+            "availableRoles": available,
+            "user": user_data,
+        })

@@ -318,6 +318,115 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/v1/assistant/chats:
+    get:
+      operationId: assistant_chats_list
+      summary: Список диалогов AI-ассистента
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AssistantConversation'
+          description: ''
+    post:
+      operationId: assistant_chats_create
+      summary: Создать новый диалог AI-ассистента
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantConversationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssistantConversationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssistantConversationRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantConversation'
+          description: ''
+  /api/v1/assistant/chats/{id}/messages:
+    get:
+      operationId: assistant_messages_list
+      summary: Сообщения диалога AI-ассистента
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AssistantMessage'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+    post:
+      operationId: assistant_messages_create
+      summary: Задать вопрос AI-ассистенту по расписанию/ДЗ/табелю
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantAskRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssistantAskRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssistantAskRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantAskResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/auth/csrf:
     get:
       operationId: v1_auth_csrf_retrieve
@@ -506,6 +615,45 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/v1/auth/switch-role:
+    post:
+      operationId: auth_switch_role
+      summary: Переключение активной роли пользователя в интерфейсе
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwitchRoleRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SwitchRoleRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SwitchRoleRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwitchRoleResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/auth/telegram-webapp:
     post:
       operationId: auth_telegram_webapp
@@ -601,6 +749,475 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CodeMessageError'
+          description: ''
+  /api/v1/chats:
+    get:
+      operationId: chats_list
+      summary: Список чатов пользователя (групповой и личные)
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChatRoom'
+          description: ''
+    post:
+      operationId: chats_create
+      summary: Создать чат (личный с ментором или групповой)
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChatCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChatCreateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatRoom'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/chats/{id}/messages:
+    get:
+      operationId: chat_messages_list
+      summary: Сообщения чата
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChatMessage'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+    post:
+      operationId: chat_messages_send
+      summary: Отправить сообщение в чат
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatSendMessageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChatSendMessageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChatSendMessageRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/discount-regulation:
+    get:
+      operationId: discount_regulation_list
+      summary: Регламент скидок (6 тиров)
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DiscountRegulation'
+          description: ''
+    post:
+      operationId: discount_regulation_create
+      summary: Добавить правило скидки (OWNER/CURATOR)
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiscountRegulationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DiscountRegulationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DiscountRegulationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscountRegulation'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/discount-regulation/{id}:
+    patch:
+      operationId: discount_regulation_update
+      summary: Обновить правило скидки (OWNER/CURATOR)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDiscountRegulationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedDiscountRegulationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedDiscountRegulationRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscountRegulation'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+    delete:
+      operationId: discount_regulation_delete
+      summary: Удалить правило скидки (OWNER/CURATOR)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/feedback:
+    get:
+      operationId: feedback_list
+      summary: Жалобы, предложения и заявки в менторы
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StudentFeedback'
+          description: ''
+    post:
+      operationId: feedback_create
+      summary: Отправить жалобу, предложение или заявку в менторы
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentFeedbackRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StudentFeedbackRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StudentFeedbackRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentFeedback'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/feedback/{id}:
+    patch:
+      operationId: feedback_reply
+      summary: Ответить на обращение (OWNER/CURATOR)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedFeedbackReplyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedFeedbackReplyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedFeedbackReplyRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentFeedback'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/geekcoin/mentor/{mentor_id}/payout:
+    post:
+      operationId: geekcoin_mentor_payout
+      summary: Выплата с лицевого счёта ментора (OWNER/CURATOR)
+      parameters:
+      - in: path
+        name: mentor_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MentorPayoutRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MentorPayoutRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MentorPayoutRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MentorPayoutResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/geekcoin/mentor/account:
+    get:
+      operationId: geekcoin_mentor_account
+      summary: Лицевой счёт, QR-токен и история операций ментора
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MentorAccountResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/geekcoin/student/current:
+    get:
+      operationId: geekcoin_student_current
+      summary: Текущий месячный лимит Гиккоинов ученика
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentGeekCoinAllowance'
+          description: ''
+  /api/v1/geekcoin/transfer:
+    post:
+      operationId: geekcoin_transfer
+      summary: Перевод Гиккоинов ментору по QR-токену или запросу помощи
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeekCoinTransferRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GeekCoinTransferRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GeekCoinTransferRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeekCoinTx'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
   /api/v1/hackathons:
     get:
@@ -765,6 +1382,144 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthCheckResponse'
           description: ''
+  /api/v1/help-requests:
+    get:
+      operationId: help_requests_list
+      summary: Список запросов помощи менторам
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HelpRequest'
+          description: ''
+    post:
+      operationId: help_requests_create
+      summary: Создать запрос помощи ментору
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HelpRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HelpRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/help-requests/{id}/claim:
+    post:
+      operationId: help_request_claim
+      summary: Взять запрос помощи в работу (ментор)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/help-requests/{id}/resolve:
+    post:
+      operationId: help_request_resolve
+      summary: Закрыть запрос помощи с переводом Гиккоинов ментору
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpRequestResolveRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HelpRequestResolveRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HelpRequestResolveRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpRequest'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/leaderboard:
     get:
       operationId: leaderboard_list
@@ -926,6 +1681,116 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
+          description: ''
+  /api/v1/lessons/{lesson_id}/quiz:
+    get:
+      operationId: lesson_quiz_get
+      summary: Получить онлайн-квиз урока (без правильных ответов)
+      parameters:
+      - in: path
+        name: lesson_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonQuizPublic'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+    post:
+      operationId: lesson_quiz_create
+      summary: Создать или обновить квиз урока (staff)
+      parameters:
+      - in: path
+        name: lesson_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LessonQuizCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LessonQuizCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LessonQuizCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonQuizPublic'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/lessons/{lesson_id}/quiz/submit:
+    post:
+      operationId: lesson_quiz_submit
+      summary: Отправить ответы квиза и получить результат
+      parameters:
+      - in: path
+        name: lesson_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuizSubmitRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/QuizSubmitRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QuizSubmitRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizAttempt'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
   /api/v1/lessons/{lesson_id}/tutor/ask:
     post:
@@ -1319,6 +2184,112 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/v1/notifications:
+    get:
+      operationId: notifications_list
+      summary: In-App уведомления и счётчик непрочитанных
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListResponse'
+          description: ''
+  /api/v1/notifications/{id}/read:
+    post:
+      operationId: notification_mark_read
+      summary: Отметить уведомление прочитанным
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/notifications/read-all:
+    post:
+      operationId: notifications_mark_all_read
+      summary: Отметить все уведомления прочитанными
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+  /api/v1/profile/documents:
+    get:
+      operationId: profile_documents_list
+      summary: Документы и сертификаты студента
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StudentDocument'
+          description: ''
+    post:
+      operationId: profile_documents_create
+      summary: Выдать документ/сертификат студенту (OWNER/CURATOR)
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentDocumentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StudentDocumentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StudentDocumentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentDocument'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/public/portfolio/{login}:
     get:
       operationId: v1_public_portfolio_retrieve
@@ -1346,6 +2317,105 @@ paths:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
           description: ''
+  /api/v1/referrals:
+    get:
+      operationId: referrals_overview
+      summary: Реферальный код и список приглашённых (+1000 монет)
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferralOverview'
+          description: ''
+  /api/v1/referrals/{id}/approve:
+    post:
+      operationId: referrals_approve
+      summary: Подтвердить реферальную награду (+1000 монет пригласившему)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferralReward'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/referrals/apply:
+    post:
+      operationId: referrals_apply
+      summary: Применить реферальный код пригласившего
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReferralApplyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReferralApplyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReferralApplyRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferralReward'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/roadmap:
     get:
       operationId: v1_roadmap_retrieve
@@ -1372,6 +2442,179 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
+          description: ''
+  /api/v1/schedule:
+    get:
+      operationId: schedule_list
+      summary: Расписание занятий и ближайшее занятие для таймера
+      parameters:
+      - in: query
+        name: groupId
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleListResponse'
+          description: ''
+    post:
+      operationId: schedule_create
+      summary: Создать занятие в расписании
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleSessionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ScheduleSessionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ScheduleSessionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleSession'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/schedule/{id}:
+    patch:
+      operationId: schedule_update
+      summary: Обновить занятие
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedScheduleSessionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedScheduleSessionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedScheduleSessionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleSession'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+    delete:
+      operationId: schedule_delete
+      summary: Удалить занятие
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/schedule/qr-checkin:
+    post:
+      operationId: schedule_qr_checkin
+      summary: Отметка посещаемости студентом по QR занятия
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleQrCheckinRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ScheduleQrCheckinRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ScheduleQrCheckinRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleQrCheckinResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
   /api/v1/shop/balance:
     get:
@@ -1754,6 +2997,159 @@ paths:
               schema:
                 $ref: '#/components/schemas/SystemConfigResponse'
           description: ''
+  /api/v1/tabel:
+    get:
+      operationId: tabel_retrieve
+      summary: 'Табель успеваемости: посещаемость, ДЗ, StandUp, контрольные и скидка'
+      parameters:
+      - in: query
+        name: month
+        schema:
+          type: integer
+      - in: query
+        name: studentId
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TabelResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/tabel/attendance:
+    post:
+      operationId: tabel_attendance_set
+      summary: Выставить посещаемость ученика
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttendanceSetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AttendanceSetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AttendanceSetRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/tabel/control-works:
+    post:
+      operationId: tabel_control_work_set
+      summary: Выставить балл и комментарий за контрольную работу (№1 или №2)
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ControlWorkSetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ControlWorkSetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ControlWorkSetRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/tabel/standup:
+    post:
+      operationId: tabel_standup_set
+      summary: Выставить баллы StandUp за месяц
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StandUpSetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StandUpSetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StandUpSetRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/tasks:
     get:
       operationId: tasks_list
@@ -1974,6 +3370,40 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/tasks/{id}/ai-check:
+    post:
+      operationId: task_ai_check
+      summary: Вкладка ИИ-проверки в карточке ДЗ (синхронизация с ai_feedback, экранирование
+        HTML)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskAiCheckResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
           content:
             application/json:
               schema:
@@ -2354,6 +3784,215 @@ paths:
               schema:
                 $ref: '#/components/schemas/SuccessMessageResponse'
           description: ''
+  /api/v1/workspace/groups:
+    get:
+      operationId: workspace_groups_list
+      summary: Группы в зоне доступа роли
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkspaceGroup'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+    post:
+      operationId: workspace_groups_create
+      summary: Создать учебную группу (OWNER/CURATOR)
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceGroupRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WorkspaceGroupRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WorkspaceGroupRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceGroup'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/workspace/groups/{id}:
+    patch:
+      operationId: workspace_group_update
+      summary: Обновить группу или назначить сотрудника
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedWorkspaceGroupAssignRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedWorkspaceGroupAssignRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedWorkspaceGroupAssignRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceGroup'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+    delete:
+      operationId: workspace_group_delete
+      summary: Удалить группу (OWNER/CURATOR)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/workspace/mentors:
+    get:
+      operationId: workspace_mentors_list
+      summary: Список менторов в зоне доступа роли
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkspaceMentor'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/workspace/overview:
+    get:
+      operationId: workspace_overview
+      summary: Сводка рабочего пространства по роли
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceOverview'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/workspace/submissions:
+    get:
+      operationId: workspace_submissions_list
+      summary: Очередь ДЗ в зоне доступа роли
+      parameters:
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Submission'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
 components:
   schemas:
     Achievement:
@@ -2377,7 +4016,7 @@ components:
           type: string
         category:
           allOf:
-          - $ref: '#/components/schemas/CategoryEnum'
+          - $ref: '#/components/schemas/AchievementCategoryEnum'
           title: Категория
         triggerType:
           type: string
@@ -2435,7 +4074,7 @@ components:
           type: string
         category:
           allOf:
-          - $ref: '#/components/schemas/CategoryEnum'
+          - $ref: '#/components/schemas/AchievementCategoryEnum'
           title: Категория
         triggerType:
           type: string
@@ -2481,6 +4120,24 @@ components:
       - title
       - triggerType
       - unlockedCount
+    AchievementCategoryEnum:
+      enum:
+      - START
+      - TASKS
+      - SCORES
+      - SECRET
+      - SPECIAL
+      - STREAK
+      - general
+      type: string
+      description: |-
+        * `START` - Старт (START)
+        * `TASKS` - Домашки (TASKS)
+        * `SCORES` - Баллы (SCORES)
+        * `SECRET` - Секретные (SECRET)
+        * `SPECIAL` - Особые (SPECIAL)
+        * `STREAK` - Стрик (STREAK)
+        * `general` - Общие (general)
     AchievementDetailItem:
       type: object
       properties:
@@ -2502,7 +4159,7 @@ components:
           type: string
         category:
           allOf:
-          - $ref: '#/components/schemas/CategoryEnum'
+          - $ref: '#/components/schemas/AchievementCategoryEnum'
           title: Категория
         triggerType:
           type: string
@@ -2603,7 +4260,7 @@ components:
           maxLength: 1024
         role:
           allOf:
-          - $ref: '#/components/schemas/RoleEnum'
+          - $ref: '#/components/schemas/RoleChoicesEnum'
           default: STUDENT
         name:
           type: string
@@ -2658,6 +4315,127 @@ components:
             $ref: '#/components/schemas/UserProfile'
       required:
       - users
+    AiCheckInfo:
+      type: object
+      properties:
+        hasFeedback:
+          type: boolean
+        feedback:
+          type: string
+          nullable: true
+        feedbackEscaped:
+          type: string
+          nullable: true
+        reviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - feedback
+      - feedbackEscaped
+      - hasFeedback
+      - reviewedAt
+    AssistantAskRequestRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 1500
+      required:
+      - message
+    AssistantAskResponse:
+      type: object
+      properties:
+        userMessage:
+          $ref: '#/components/schemas/AssistantMessage'
+        assistantMessage:
+          $ref: '#/components/schemas/AssistantMessage'
+      required:
+      - assistantMessage
+      - userMessage
+    AssistantConversation:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          title: Заголовок
+          maxLength: 255
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+        updatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - createdAt
+      - id
+      - updatedAt
+    AssistantConversationRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          title: Заголовок
+          maxLength: 255
+    AssistantMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        role:
+          type: string
+          maxLength: 16
+        content:
+          type: string
+        sources: {}
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - content
+      - createdAt
+      - id
+      - role
+    AttendanceSetRequest:
+      type: object
+      properties:
+        userId:
+          type: string
+          minLength: 1
+        month:
+          type: integer
+          maximum: 24
+          minimum: 1
+        lessonNumber:
+          type: integer
+          maximum: 12
+          minimum: 1
+        status:
+          $ref: '#/components/schemas/AttendanceStatusEnum'
+      required:
+      - lessonNumber
+      - month
+      - status
+      - userId
+    AttendanceStatusEnum:
+      enum:
+      - '1'
+      - ONLINE
+      - '0'
+      type: string
+      description: |-
+        * `1` - Оффлайн (1)
+        * `ONLINE` - Онлайн
+        * `0` - Пропуск (0)
     AuthSessionResponse:
       type: object
       properties:
@@ -2806,24 +4584,6 @@ components:
       - asset
       - bannerUrl
       - user
-    CategoryEnum:
-      enum:
-      - START
-      - TASKS
-      - SCORES
-      - SECRET
-      - SPECIAL
-      - STREAK
-      - general
-      type: string
-      description: |-
-        * `START` - Старт (START)
-        * `TASKS` - Домашки (TASKS)
-        * `SCORES` - Баллы (SCORES)
-        * `SECRET` - Секретные (SECRET)
-        * `SPECIAL` - Особые (SPECIAL)
-        * `STREAK` - Стрик (STREAK)
-        * `general` - Общие (general)
     ChangePasswordRequest:
       type: object
       properties:
@@ -2838,6 +4598,76 @@ components:
       required:
       - currentPassword
       - newPassword
+    ChatCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        isGroup:
+          type: boolean
+          default: false
+        peerUserId:
+          type: string
+          minLength: 1
+    ChatMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        senderId:
+          type: string
+          readOnly: true
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - content
+      - createdAt
+      - id
+      - senderId
+    ChatRoom:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        isGroup:
+          type: boolean
+        groupId:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - isGroup
+      - name
+      - updated_at
+    ChatSendMessageRequest:
+      type: object
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+      - content
     CodeLabelMeta:
       type: object
       properties:
@@ -2858,6 +4688,32 @@ components:
       required:
       - code
       - message
+    ControlWorkSetRequest:
+      type: object
+      properties:
+        userId:
+          type: string
+          minLength: 1
+        month:
+          type: integer
+          maximum: 24
+          minimum: 1
+        workNumber:
+          type: integer
+          maximum: 2
+          minimum: 1
+        score:
+          type: integer
+          maximum: 100
+          minimum: 0
+        comment:
+          type: string
+          default: ''
+      required:
+      - month
+      - score
+      - userId
+      - workNumber
     CsrfTokenResponse:
       type: object
       properties:
@@ -2885,17 +4741,35 @@ components:
           type: integer
         deadlineBoosters:
           type: integer
+        availableRoles:
+          type: array
+          items:
+            type: string
+        activeRole:
+          type: string
+        baseRole:
+          type: string
+        referralCode:
+          type: string
+          nullable: true
+        unreadNotificationsCount:
+          type: integer
         stats:
           $ref: '#/components/schemas/CurrentUserStats'
       required:
+      - activeRole
       - availableCoins
+      - availableRoles
+      - baseRole
       - deadlineBoosters
       - isTelegramConnected
+      - referralCode
       - spentPoints
       - stats
       - streakFreezes
       - telegramUsername
       - totalEarnedPoints
+      - unreadNotificationsCount
       - user
     CurrentUserStats:
       type: object
@@ -2924,6 +4798,70 @@ components:
       - deadlineBoosters
       - extendedUntil
       - taskId
+    DiscountRegulation:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        amountSom:
+          type: integer
+        minHwPoint:
+          type: integer
+        maxHwPoint:
+          type: integer
+        minTestPoint:
+          type: integer
+        maxTestPoint:
+          type: integer
+        minAttendanceCount:
+          type: integer
+        isActive:
+          type: boolean
+          default: true
+        order:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          title: Порядок
+      required:
+      - amountSom
+      - id
+      - maxHwPoint
+      - maxTestPoint
+      - minAttendanceCount
+      - minHwPoint
+      - minTestPoint
+    DiscountRegulationRequest:
+      type: object
+      properties:
+        amountSom:
+          type: integer
+        minHwPoint:
+          type: integer
+        maxHwPoint:
+          type: integer
+        minTestPoint:
+          type: integer
+        maxTestPoint:
+          type: integer
+        minAttendanceCount:
+          type: integer
+        isActive:
+          type: boolean
+          default: true
+        order:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          title: Порядок
+      required:
+      - amountSom
+      - maxHwPoint
+      - maxTestPoint
+      - minAttendanceCount
+      - minHwPoint
+      - minTestPoint
     EasterEggResponse:
       type: object
       properties:
@@ -2949,6 +4887,82 @@ components:
         message: {}
         detail:
           type: string
+    FeedbackCategoryEnum:
+      enum:
+      - COMPLAINT
+      - SUGGESTION
+      - MENTOR_APPLICATION
+      type: string
+      description: |-
+        * `COMPLAINT` - Жалоба
+        * `SUGGESTION` - Предложение
+        * `MENTOR_APPLICATION` - Заявка в менторы/преподаватели
+    FeedbackStatusEnum:
+      enum:
+      - NEW
+      - REVIEWED
+      - CLOSED
+      type: string
+      description: |-
+        * `NEW` - Новое
+        * `REVIEWED` - Рассмотрено
+        * `CLOSED` - Закрыто
+    GeekCoinTransferRequestRequest:
+      type: object
+      properties:
+        qrToken:
+          type: string
+        mentorId:
+          type: string
+        helpRequestId:
+          type: string
+        amount:
+          type: integer
+        idempotencyKey:
+          type: string
+          maxLength: 128
+        comment:
+          type: string
+          maxLength: 500
+    GeekCoinTx:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        txType:
+          type: string
+        amount:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          title: Сумма (GeekCoins)
+        fromUserId:
+          type: string
+          nullable: true
+        performedById:
+          type: string
+          nullable: true
+        helpRequestId:
+          type: string
+          nullable: true
+        yearMonth:
+          type: string
+        comment:
+          type: string
+          title: Комментарий
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - createdAt
+      - fromUserId
+      - helpRequestId
+      - id
+      - performedById
+      - txType
+      - yearMonth
     GitHubValidationResponse:
       type: object
       properties:
@@ -3202,6 +5216,118 @@ components:
       required:
       - database
       - telegramBot
+    HelpRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        studentId:
+          type: string
+          readOnly: true
+        mentorId:
+          type: string
+          nullable: true
+        groupId:
+          type: string
+          nullable: true
+        taskId:
+          type: string
+          nullable: true
+        lessonId:
+          type: string
+          nullable: true
+        title:
+          type: string
+          title: Тема вопроса
+          maxLength: 255
+        description:
+          type: string
+          title: Описание проблемы
+        status:
+          allOf:
+          - $ref: '#/components/schemas/HelpRequestStatusEnum'
+          readOnly: true
+          title: Статус
+        rewardAmount:
+          type: integer
+          default: 200
+        geekcoinTxId:
+          type: string
+          readOnly: true
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+        resolvedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - createdAt
+      - geekcoinTxId
+      - id
+      - resolvedAt
+      - status
+      - studentId
+      - title
+    HelpRequestRequest:
+      type: object
+      properties:
+        mentorId:
+          type: string
+          nullable: true
+          minLength: 1
+        groupId:
+          type: string
+          nullable: true
+          minLength: 1
+        taskId:
+          type: string
+          nullable: true
+          minLength: 1
+        lessonId:
+          type: string
+          nullable: true
+          minLength: 1
+        title:
+          type: string
+          minLength: 1
+          title: Тема вопроса
+          maxLength: 255
+        description:
+          type: string
+          title: Описание проблемы
+        rewardAmount:
+          type: integer
+          default: 200
+      required:
+      - title
+    HelpRequestResolveRequest:
+      type: object
+      properties:
+        payGeekCoins:
+          type: boolean
+          default: true
+        amount:
+          type: integer
+        idempotencyKey:
+          type: string
+          maxLength: 128
+    HelpRequestStatusEnum:
+      enum:
+      - OPEN
+      - IN_PROGRESS
+      - RESOLVED
+      - CANCELLED
+      type: string
+      description: |-
+        * `OPEN` - Открыт
+        * `IN_PROGRESS` - В работе
+        * `RESOLVED` - Решён
+        * `CANCELLED` - Отменён
     LeaderboardEntry:
       type: object
       properties:
@@ -3317,6 +5443,50 @@ components:
       - updatedAt
       - videoLink
       - youtubeId
+    LessonQuizCreateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        passingScore:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 70
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuizQuestionCreateRequest'
+      required:
+      - questions
+      - title
+    LessonQuizPublic:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        lesson_id:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          maxLength: 255
+        passingScore:
+          type: integer
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuizQuestionPublic'
+          readOnly: true
+      required:
+      - id
+      - lesson_id
+      - passingScore
+      - questions
+      - title
     LessonsListResponse:
       type: object
       properties:
@@ -3382,6 +5552,74 @@ components:
       - achievementIcons
       - avatars
       - banners
+    MentorAccountResponse:
+      type: object
+      properties:
+        account:
+          $ref: '#/components/schemas/MentorAccountSummary'
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/GeekCoinTx'
+        subordinateAccounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/MentorAccountSummary'
+      required:
+      - account
+      - subordinateAccounts
+      - transactions
+    MentorAccountSummary:
+      type: object
+      properties:
+        mentorId:
+          type: string
+        mentorLogin:
+          type: string
+        mentorName:
+          type: string
+          nullable: true
+        qrToken:
+          type: string
+        balance:
+          type: integer
+        totalEarned:
+          type: integer
+        totalPaidOut:
+          type: integer
+      required:
+      - balance
+      - mentorId
+      - mentorLogin
+      - mentorName
+      - qrToken
+      - totalEarned
+      - totalPaidOut
+    MentorPayoutRequestRequest:
+      type: object
+      properties:
+        amount:
+          type: integer
+          minimum: 1
+        payoutAll:
+          type: boolean
+          default: false
+        comment:
+          type: string
+          maxLength: 500
+        idempotencyKey:
+          type: string
+          maxLength: 128
+    MentorPayoutResponse:
+      type: object
+      properties:
+        transaction:
+          $ref: '#/components/schemas/GeekCoinTx'
+        account:
+          $ref: '#/components/schemas/MentorAccountSummary'
+      required:
+      - account
+      - transaction
     MessageResponse:
       type: object
       properties:
@@ -3389,6 +5627,43 @@ components:
           type: string
       required:
       - message
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        kind:
+          type: string
+          maxLength: 48
+        title:
+          type: string
+          maxLength: 255
+        body:
+          type: string
+        payload: {}
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - createdAt
+      - id
+      - isRead
+      - title
+    NotificationListResponse:
+      type: object
+      properties:
+        unreadCount:
+          type: integer
+        notifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+      required:
+      - notifications
+      - unreadCount
     NullEnum:
       enum:
       - null
@@ -3427,7 +5702,83 @@ components:
       type: object
       properties:
         role:
-          $ref: '#/components/schemas/RoleEnum'
+          $ref: '#/components/schemas/RoleChoicesEnum'
+    PatchedDiscountRegulationRequest:
+      type: object
+      properties:
+        amountSom:
+          type: integer
+        minHwPoint:
+          type: integer
+        maxHwPoint:
+          type: integer
+        minTestPoint:
+          type: integer
+        maxTestPoint:
+          type: integer
+        minAttendanceCount:
+          type: integer
+        isActive:
+          type: boolean
+          default: true
+        order:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          title: Порядок
+    PatchedFeedbackReplyRequest:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/FeedbackStatusEnum'
+        staffReply:
+          type: string
+    PatchedScheduleSessionRequest:
+      type: object
+      properties:
+        groupId:
+          type: string
+          minLength: 1
+        lessonId:
+          type: string
+          nullable: true
+          minLength: 1
+        title:
+          type: string
+          minLength: 1
+          title: Название занятия
+          maxLength: 255
+        month:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          title: Месяц
+        lessonNumber:
+          type: integer
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+          nullable: true
+        room:
+          type: string
+          title: Аудитория
+          maxLength: 64
+        floor:
+          type: string
+          title: Этаж
+          maxLength: 32
+        lessonType:
+          type: string
+          minLength: 1
+        streamUrl:
+          type: string
+        qrExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
     PatchedSubmissionReviewRequest:
       type: object
       properties:
@@ -3537,6 +5888,24 @@ components:
           type: string
           nullable: true
           maxLength: 64
+    PatchedWorkspaceGroupAssignRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        month:
+          type: integer
+          maximum: 24
+          minimum: 1
+        is_active:
+          type: boolean
+        assignUserId:
+          type: string
+          minLength: 1
+        assignRole:
+          $ref: '#/components/schemas/RoleChoicesEnum'
     Podium:
       type: object
       properties:
@@ -3687,6 +6056,75 @@ components:
       - name
       - streakCount
       - totalScore
+    QuizAttempt:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        score:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        maxScore:
+          type: integer
+        passed:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - createdAt
+      - id
+      - maxScore
+    QuizQuestionCreateRequest:
+      type: object
+      properties:
+        order:
+          type: integer
+          default: 1
+        question:
+          type: string
+          minLength: 1
+        options:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 2
+        correctIndex:
+          type: integer
+          minimum: 0
+      required:
+      - correctIndex
+      - options
+      - question
+    QuizQuestionPublic:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        order:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        question:
+          type: string
+        options: {}
+      required:
+      - id
+      - question
+    QuizSubmitRequest:
+      type: object
+      properties:
+        answers:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+      required:
+      - answers
     RecentAchiever:
       type: object
       properties:
@@ -3713,6 +6151,58 @@ components:
       - id
       - login
       - name
+    ReferralApplyRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 32
+      required:
+      - code
+    ReferralOverview:
+      type: object
+      properties:
+        referralCode:
+          type: string
+          nullable: true
+        rewards:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReferralReward'
+      required:
+      - referralCode
+      - rewards
+    ReferralReward:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        referredUserId:
+          type: string
+        rewardCoins:
+          type: integer
+        status:
+          $ref: '#/components/schemas/ReferralStatusEnum'
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - createdAt
+      - id
+      - referredUserId
+      - rewardCoins
+    ReferralStatusEnum:
+      enum:
+      - PENDING
+      - APPROVED
+      - REJECTED
+      type: string
+      description: |-
+        * `PENDING` - Ожидает подтверждения
+        * `APPROVED` - Подтверждён
+        * `REJECTED` - Отклонён
     RefreshTokenRequestRequest:
       type: object
       properties:
@@ -3857,14 +6347,173 @@ components:
       - submissionStatus
       - title
       - topic
-    RoleEnum:
+    RoleChoicesEnum:
       enum:
       - STUDENT
+      - MENTOR
+      - SENIOR_MENTOR
+      - CURATOR
+      - OWNER
       - ADMIN
       type: string
       description: |-
-        * `STUDENT` - Студент (STUDENT)
-        * `ADMIN` - Администратор (ADMIN)
+        * `STUDENT` - Ученик (STUDENT)
+        * `MENTOR` - Ментор (MENTOR)
+        * `SENIOR_MENTOR` - Старший ментор (SENIOR_MENTOR)
+        * `CURATOR` - Куратор (CURATOR)
+        * `OWNER` - Руководитель (OWNER)
+        * `ADMIN` - Администратор (legacy OWNER)
+    ScheduleListResponse:
+      type: object
+      properties:
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleSession'
+        nextLesson:
+          allOf:
+          - $ref: '#/components/schemas/ScheduleSession'
+          nullable: true
+      required:
+      - nextLesson
+      - sessions
+    ScheduleQrCheckinRequest:
+      type: object
+      properties:
+        qrToken:
+          type: string
+          minLength: 1
+      required:
+      - qrToken
+    ScheduleQrCheckinResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        sessionId:
+          type: string
+        month:
+          type: integer
+        lessonNumber:
+          type: integer
+      required:
+      - lessonNumber
+      - message
+      - month
+      - sessionId
+    ScheduleSession:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        groupId:
+          type: string
+        lessonId:
+          type: string
+          nullable: true
+        title:
+          type: string
+          title: Название занятия
+          maxLength: 255
+        month:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          title: Месяц
+        lessonNumber:
+          type: integer
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+          nullable: true
+        room:
+          type: string
+          title: Аудитория
+          maxLength: 64
+        floor:
+          type: string
+          title: Этаж
+          maxLength: 32
+        lessonType:
+          type: string
+        streamUrl:
+          type: string
+        qrToken:
+          type: string
+          readOnly: true
+        qrExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - groupId
+      - id
+      - lessonNumber
+      - lessonType
+      - qrToken
+      - startsAt
+      - title
+    ScheduleSessionRequest:
+      type: object
+      properties:
+        groupId:
+          type: string
+          minLength: 1
+        lessonId:
+          type: string
+          nullable: true
+          minLength: 1
+        title:
+          type: string
+          minLength: 1
+          title: Название занятия
+          maxLength: 255
+        month:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          title: Месяц
+        lessonNumber:
+          type: integer
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+          nullable: true
+        room:
+          type: string
+          title: Аудитория
+          maxLength: 64
+        floor:
+          type: string
+          title: Этаж
+          maxLength: 32
+        lessonType:
+          type: string
+          minLength: 1
+        streamUrl:
+          type: string
+        qrExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - groupId
+      - lessonNumber
+      - lessonType
+      - startsAt
+      - title
     ScoreAdjustment:
       type: object
       properties:
@@ -4178,7 +6827,7 @@ components:
           maxLength: 255
         role:
           allOf:
-          - $ref: '#/components/schemas/RoleEnum'
+          - $ref: '#/components/schemas/RoleChoicesEnum'
           title: Роль
         avatar_url:
           type: string
@@ -4197,6 +6846,24 @@ components:
       - avatarFrame
       - id
       - login
+    StandUpSetRequest:
+      type: object
+      properties:
+        userId:
+          type: string
+          minLength: 1
+        month:
+          type: integer
+          maximum: 24
+          minimum: 1
+        score:
+          type: integer
+          maximum: 20
+          minimum: 0
+      required:
+      - month
+      - score
+      - userId
     StatusEnum:
       enum:
       - SENT
@@ -4209,6 +6876,124 @@ components:
         * `IN_REVIEW` - На проверке (IN_REVIEW)
         * `REVISION` - На доработке (REVISION)
         * `ACCEPTED` - Принято (ACCEPTED)
+    StudentDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        userId:
+          type: string
+        docType:
+          type: string
+        title:
+          type: string
+          maxLength: 255
+        fileUrl:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - createdAt
+      - docType
+      - fileUrl
+      - id
+      - title
+    StudentDocumentRequest:
+      type: object
+      properties:
+        userId:
+          type: string
+          minLength: 1
+        docType:
+          type: string
+          minLength: 1
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        fileUrl:
+          type: string
+          minLength: 1
+      required:
+      - docType
+      - fileUrl
+      - title
+    StudentFeedback:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        category:
+          $ref: '#/components/schemas/FeedbackCategoryEnum'
+        subject:
+          type: string
+          maxLength: 255
+        message:
+          type: string
+        status:
+          allOf:
+          - $ref: '#/components/schemas/FeedbackStatusEnum'
+          readOnly: true
+        staffReply:
+          type: string
+          readOnly: true
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - createdAt
+      - id
+      - message
+      - staffReply
+      - status
+      - subject
+    StudentFeedbackRequest:
+      type: object
+      properties:
+        category:
+          $ref: '#/components/schemas/FeedbackCategoryEnum'
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 255
+        message:
+          type: string
+          minLength: 1
+      required:
+      - message
+      - subject
+    StudentGeekCoinAllowance:
+      type: object
+      properties:
+        yearMonth:
+          type: string
+        transfersLimit:
+          type: integer
+        transfersUsed:
+          type: integer
+        remainingTransfers:
+          type: integer
+        nominalAmount:
+          type: integer
+        allowedNominals:
+          type: array
+          items:
+            type: integer
+        expiresNote:
+          type: string
+      required:
+      - allowedNominals
+      - expiresNote
+      - nominalAmount
+      - remainingTransfers
+      - transfersLimit
+      - transfersUsed
+      - yearMonth
     Submission:
       type: object
       properties:
@@ -4260,6 +7045,10 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        aiCheck:
+          allOf:
+          - $ref: '#/components/schemas/AiCheckInfo'
+          readOnly: true
         reviewedAt:
           type: string
           format: date-time
@@ -4282,6 +7071,7 @@ components:
           - $ref: '#/components/schemas/ShortTask'
           readOnly: true
       required:
+      - aiCheck
       - aiFeedback
       - aiReviewedAt
       - createdAt
@@ -4350,6 +7140,28 @@ components:
           type: string
       required:
       - success
+    SwitchRoleRequestRequest:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/RoleChoicesEnum'
+      required:
+      - role
+    SwitchRoleResponse:
+      type: object
+      properties:
+        activeRole:
+          type: string
+        availableRoles:
+          type: array
+          items:
+            type: string
+        user:
+          $ref: '#/components/schemas/UserProfile'
+      required:
+      - activeRole
+      - availableRoles
+      - user
     SystemConfigResponse:
       type: object
       properties:
@@ -4469,6 +7281,40 @@ components:
       - supportUrl
       - welcomeText
       - welcomeTitle
+    TabelMonth:
+      type: object
+      properties:
+        month:
+          type: integer
+        attendance:
+          type: object
+          additionalProperties: {}
+        homework:
+          type: object
+          additionalProperties: {}
+        controlWorks:
+          type: object
+          additionalProperties: {}
+        discountSom:
+          type: integer
+      required:
+      - attendance
+      - controlWorks
+      - discountSom
+      - homework
+      - month
+    TabelResponse:
+      type: object
+      properties:
+        studentId:
+          type: string
+        months:
+          type: array
+          items:
+            $ref: '#/components/schemas/TabelMonth'
+      required:
+      - months
+      - studentId
     Task:
       type: object
       properties:
@@ -4556,6 +7402,36 @@ components:
       - title
       - topic
       - updatedAt
+    TaskAiCheckResponse:
+      type: object
+      properties:
+        taskId:
+          type: string
+        submissionId:
+          type: string
+          nullable: true
+        hasFeedback:
+          type: boolean
+        feedback:
+          type: string
+          nullable: true
+        feedbackEscaped:
+          type: string
+          nullable: true
+        reviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+        queued:
+          type: boolean
+      required:
+      - feedback
+      - feedbackEscaped
+      - hasFeedback
+      - queued
+      - reviewedAt
+      - submissionId
+      - taskId
     TaskRequest:
       type: object
       properties:
@@ -4903,8 +7779,27 @@ components:
           maxLength: 255
         role:
           allOf:
-          - $ref: '#/components/schemas/RoleEnum'
+          - $ref: '#/components/schemas/RoleChoicesEnum'
           title: Роль
+        baseRole:
+          type: string
+          readOnly: true
+        activeRole:
+          type: string
+          readOnly: true
+        availableRoles:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        referralCode:
+          type: string
+          readOnly: true
+          nullable: true
+        seniorMentorId:
+          type: string
+          readOnly: true
+          nullable: true
         name:
           type: string
           nullable: true
@@ -4980,9 +7875,12 @@ components:
           title: Дата создания
       required:
       - activeAvatarFrame
+      - activeRole
+      - availableRoles
       - avatarFrame
       - avatarUrl
       - bannerUrl
+      - baseRole
       - currentMonth
       - deadlineBoosters
       - groupId
@@ -4993,6 +7891,8 @@ components:
       - isTelegramConnected
       - login
       - must_change_password
+      - referralCode
+      - seniorMentorId
       - streakCount
       - streakFreezes
       - subscription_expires_at
@@ -5009,6 +7909,100 @@ components:
           maxLength: 500
       required:
       - solutionLink
+    WorkspaceGroup:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          title: Название группы
+          maxLength: 64
+        month:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          title: Месяц обучения
+        is_active:
+          type: boolean
+        studentsCount:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Дата создания
+      required:
+      - created_at
+      - id
+      - name
+      - studentsCount
+    WorkspaceGroupRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Название группы
+          maxLength: 64
+        month:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          title: Месяц обучения
+        is_active:
+          type: boolean
+      required:
+      - name
+    WorkspaceMentor:
+      type: object
+      properties:
+        id:
+          type: string
+        login:
+          type: string
+        name:
+          type: string
+          nullable: true
+        role:
+          type: string
+        seniorMentorId:
+          type: string
+          nullable: true
+        balance:
+          type: integer
+        qrToken:
+          type: string
+          nullable: true
+      required:
+      - balance
+      - id
+      - login
+      - name
+      - qrToken
+      - role
+      - seniorMentorId
+    WorkspaceOverview:
+      type: object
+      properties:
+        activeRole:
+          type: string
+        groupsCount:
+          type: integer
+        mentorsCount:
+          type: integer
+        pendingSubmissionsCount:
+          type: integer
+        totalMentorBalance:
+          type: integer
+      required:
+      - activeRole
+      - groupsCount
+      - mentorsCount
+      - pendingSubmissionsCount
+      - totalMentorBalance
   securitySchemes:
     jwtAuth:
       type: http

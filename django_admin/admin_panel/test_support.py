@@ -1,10 +1,16 @@
 from django.db import connection
 from admin_panel.models import *
 
-UNMANAGED_MODELS = [StudyGroup, User, Lesson, LessonCompletion, SkillStatusOverride, TutorDailyQuota, Task, TaskDeadlineExtension, Submission, ScoreAdjustment, Achievement,
-                    UserAchievement, MonthlyScoreArchive, MediaAsset, Session, SubscriptionGrant,
-                    TelegramIdentity, PasswordResetTicket, AuthRateBucket, TelegramUpdate, TelegramOutbox, ShopProduct, ShopOrder, Hackathon, HackathonTeam,
-                    HackathonTeam.members.through, HackathonSubmission]
+UNMANAGED_MODELS = [
+    StudyGroup, User, Lesson, LessonCompletion, SkillStatusOverride, TutorDailyQuota, Task, TaskDeadlineExtension,
+    Submission, ScoreAdjustment, Achievement, UserAchievement, MonthlyScoreArchive, MediaAsset, Session,
+    SubscriptionGrant, TelegramIdentity, PasswordResetTicket, AuthRateBucket, TelegramUpdate, TelegramOutbox,
+    ShopProduct, ShopOrder, Hackathon, HackathonTeam, HackathonTeam.members.through, HackathonSubmission,
+    StaffGroupAssignment, GeekCoinMonthAllowance, MentorAccount, ScheduleSession, HelpRequest, GeekCoinTransaction,
+    AttendanceRecord, StandUpScore, ControlWorkScore, DiscountRegulation, AssistantConversation, AssistantMessage,
+    Notification, ChatRoom, ChatParticipant, ChatMessage, LessonQuiz, QuizQuestion, QuizAttempt,
+    StudentDocument, ReferralReward, StudentFeedback,
+]
 
 
 def create_schema():

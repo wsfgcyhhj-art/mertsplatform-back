@@ -7,6 +7,7 @@ from admin_panel.serializers import validate_new_password
 from admin_panel.serializers import EmptyRequestSerializer
 from admin_panel.services.score_service import annotate_user_scores
 from admin_panel.permissions import is_owner
+from admin_panel.services.rbac_service import can_manage_user, get_active_role, is_staff_user, managed_group_names
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -92,13 +93,16 @@ class AdminUsersListView(APIView):
         ],
     )
     def get(self, request):
-        if request.user.role != RoleChoices.ADMIN:
+        if not is_staff_user(request.user):
             return Response(
-                {"statusCode": 403, "error": "Forbidden", "message": "Admin privileges required"},
+                {"statusCode": 403, "error": "Forbidden", "message": "Staff privileges required"},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         qs = annotate_user_scores(User.objects.select_related('study_group'))
+        group_names = managed_group_names(request.user)
+        if group_names is not None:
+            qs = qs.filter(group_number__in=group_names)
         role = qparam(request, 'role')
         if role:
             role_up = role.strip().upper()
@@ -149,11 +153,11 @@ class AdminUsersListView(APIView):
         responses={201: UserProfileSerializer, 400: ErrorResponseSerializer, 403: ErrorResponseSerializer},
     )
     def post(self, request):
-        if not is_owner(request.user):
+        if request.user.role == RoleChoices.ADMIN and not is_owner(request.user):
             return Response({"message": "Owner privileges required"}, status=403)
-        if request.user.role != RoleChoices.ADMIN:
+        if get_active_role(request.user) not in (RoleChoices.OWNER, RoleChoices.CURATOR):
             return Response(
-                {"statusCode": 403, "error": "Forbidden", "message": "Admin privileges required"},
+                {"statusCode": 403, "error": "Forbidden", "message": "Owner or Curator privileges required"},
                 status=status.HTTP_403_FORBIDDEN,
             )
         if not isinstance(request.data, Mapping):
@@ -174,6 +178,11 @@ class AdminUsersListView(APIView):
             )
         password = data['password']
         role = data.get('role', RoleChoices.STUDENT)
+        if get_active_role(request.user) == RoleChoices.CURATOR and role in (RoleChoices.OWNER, RoleChoices.ADMIN):
+            return Response(
+                {"statusCode": 403, "error": "Forbidden", "message": "Curator cannot create Owner"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         current_month = data.get('currentMonth', 1)
 
         if User.objects.filter(login=login).exists():
@@ -220,11 +229,11 @@ class AdminUserRoleView(APIView):
     )
     @transaction.atomic
     def patch(self, request, id: str):
-        if not is_owner(request.user):
+        if request.user.role == RoleChoices.ADMIN and not is_owner(request.user):
             return Response({"message": "Owner privileges required"}, status=403)
-        if request.user.role != RoleChoices.ADMIN:
+        if get_active_role(request.user) not in (RoleChoices.OWNER, RoleChoices.CURATOR):
             return Response(
-                {"statusCode": 403, "error": "Forbidden", "message": "Admin privileges required"},
+                {"statusCode": 403, "error": "Forbidden", "message": "Owner or Curator privileges required"},
                 status=status.HTTP_403_FORBIDDEN,
             )
         if not isinstance(request.data, Mapping):
@@ -245,7 +254,12 @@ class AdminUserRoleView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         role = serializer.validated_data['role']
-        if target_user.pk == request.user.pk and role != RoleChoices.ADMIN:
+        if not can_manage_user(request.user, target_user, new_role=role):
+            return Response(
+                {"statusCode": 403, "error": "Forbidden", "message": "Cannot modify or promote to higher role"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if target_user.pk == request.user.pk and role not in (RoleChoices.ADMIN, RoleChoices.OWNER):
             return Response(
                 {"statusCode": 400, "error": "Bad Request", "message": "Owner cannot demote themselves"},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -278,9 +292,9 @@ class AdminScoreAdjustmentView(APIView):
         parameters=[OpenApiParameter('Idempotency-Key', str, OpenApiParameter.HEADER, required=True)],
     )
     def post(self, request):
-        if request.user.role != RoleChoices.ADMIN:
+        if get_active_role(request.user) not in (RoleChoices.OWNER, RoleChoices.CURATOR):
             return Response(
-                {"statusCode": 403, "error": "Forbidden", "message": "Admin privileges required"},
+                {"statusCode": 403, "error": "Forbidden", "message": "Curator or Owner privileges required"},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -335,9 +349,9 @@ class AdminStatsView(APIView):
         responses={200: AdminStatsResponseSerializer, 403: ErrorResponseSerializer},
     )
     def get(self, request):
-        if request.user.role != RoleChoices.ADMIN:
+        if not is_staff_user(request.user):
             return Response(
-                {"statusCode": 403, "error": "Forbidden", "message": "Admin privileges required"},
+                {"statusCode": 403, "error": "Forbidden", "message": "Staff privileges required"},
                 status=status.HTTP_403_FORBIDDEN,
             )
 

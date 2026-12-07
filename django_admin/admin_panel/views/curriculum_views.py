@@ -1,3 +1,4 @@
+import html
 from collections import Counter
 from collections.abc import Mapping
 from datetime import timedelta, timezone as dt_timezone
@@ -9,6 +10,7 @@ from admin_panel.api_utils import qparam, parse_bool_param, resolve_ordering, pa
 from admin_panel.services.github_service import GitHubValidationError, validate_github_repository
 from admin_panel.services.group_service import normalize_group_number, with_normalized_group
 from admin_panel.services.outbox_service import enqueue_ai_review
+from admin_panel.services.rbac_service import can_edit_curriculum, is_staff_user
 from admin_panel.throttles import GitHubValidateThrottle
 from django.core.exceptions import ValidationError
 from admin_panel.serializers import CodeMessageErrorSerializer, EmptyRequestSerializer
@@ -113,7 +115,7 @@ def _create_validated_submission(request, *, task_id: str, solution_link: str, c
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    if request.user.role != RoleChoices.ADMIN and not task_is_visible(task, request.user):
+    if not is_staff_user(request.user) and not task_is_visible(task, request.user):
         return Response({'message': 'Forbidden'}, status=403)
 
     active_statuses = (
@@ -142,7 +144,7 @@ def _create_validated_submission(request, *, task_id: str, solution_link: str, c
 
     with transaction.atomic():
         user = User.objects.select_for_update().get(pk=request.user.pk)
-        if user.role != RoleChoices.ADMIN and not task_is_visible(task, user):
+        if not is_staff_user(user) and not task_is_visible(task, user):
             return Response({'message': 'Forbidden'}, status=403)
 
         if Submission.objects.filter(user_id=user.id, task_id=task.id, status__in=active_statuses).exists():
@@ -214,7 +216,7 @@ class LessonsListView(APIView):
         user = request.user
         qs = Lesson.objects.all()
 
-        if user.role != RoleChoices.ADMIN:
+        if not is_staff_user(user):
             # Student: only their group or ALL, and month <= current_month
             max_allowed = max(1, user.current_month or 1)
             raw_month = qparam(request, 'month')
@@ -295,7 +297,7 @@ class TasksListView(APIView):
     def get(self, request):
         user = request.user
         qs = Task.objects.all()
-        if user.role != RoleChoices.ADMIN:
+        if not is_staff_user(user):
             group = normalize_group_number(user.group_number)
             qs = with_normalized_group(qs.filter(month__lte=user.current_month)).filter(
                 Q(group_number__isnull=True) | Q(normalized_group__in={'', 'all', group})
@@ -315,7 +317,7 @@ class TasksListView(APIView):
                 if not 1 <= m <= 24:
                     return Response({'message': 'Invalid month parameter'}, status=400)
                 qs = qs.filter(month=m)
-        elif not raw_month and user.role != RoleChoices.ADMIN:
+        elif not raw_month and not is_staff_user(user):
             qs = qs.filter(month=user.current_month)
 
         topic = (qparam(request, 'topic') or '').strip()
@@ -381,7 +383,7 @@ class TasksListView(APIView):
         responses={201: TaskSerializer, 400: ErrorResponseSerializer, 403: ErrorResponseSerializer},
     )
     def post(self, request):
-        if request.user.role != RoleChoices.ADMIN:
+        if not can_edit_curriculum(request.user):
             return Response(
                 {"statusCode": 403, "error": "Forbidden", "message": "Admin privileges required"},
                 status=status.HTTP_403_FORBIDDEN,
@@ -415,7 +417,7 @@ class TaskDetailView(APIView):
                 {"statusCode": 404, "error": "Not Found", "message": "Task not found"},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        if request.user.role != RoleChoices.ADMIN and not task_is_visible(task, request.user):
+        if not is_staff_user(request.user) and not task_is_visible(task, request.user):
             return Response({'message': 'Forbidden'}, status=403)
         serializer = TaskSerializer(task, context={'request': request})
         return Response(serializer.data)
@@ -432,7 +434,7 @@ class TaskDetailView(APIView):
     )
     @transaction.atomic
     def patch(self, request, id: str):
-        if request.user.role != RoleChoices.ADMIN:
+        if not can_edit_curriculum(request.user):
             return Response(
                 {"statusCode": 403, "error": "Forbidden", "message": "Admin privileges required"},
                 status=status.HTTP_403_FORBIDDEN,
@@ -466,7 +468,7 @@ class TaskDetailView(APIView):
     )
     @transaction.atomic
     def delete(self, request, id: str):
-        if request.user.role != RoleChoices.ADMIN:
+        if not can_edit_curriculum(request.user):
             return Response(
                 {"statusCode": 403, "error": "Forbidden", "message": "Admin privileges required"},
                 status=status.HTTP_403_FORBIDDEN,
@@ -524,7 +526,7 @@ class SubmissionsView(APIView):
         user = request.user
         qs = Submission.objects.all().select_related('user', 'task', 'reviewer')
 
-        if user.role != RoleChoices.ADMIN:
+        if not is_staff_user(user):
             qs = qs.filter(user_id=user.id)
         else:
             user_id = qparam(request, 'userId', 'user_id')
@@ -704,7 +706,7 @@ class ApplyTaskDeadlineBoostView(APIView):
                 {"statusCode": 404, "error": "Not Found", "message": "Task not found"},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        if user.role != RoleChoices.ADMIN and not task_is_visible(task, user):
+        if not is_staff_user(user) and not task_is_visible(task, user):
             return Response({"statusCode": 403, "error": "Forbidden", "message": "Forbidden"}, status=403)
         if task.deadline is None:
             return Response(
@@ -781,7 +783,7 @@ class SubmissionDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if request.user.role != RoleChoices.ADMIN and sub.user_id != request.user.id:
+        if not is_staff_user(request.user) and sub.user_id != request.user.id:
             return Response(
                 {"statusCode": 403, "error": "Forbidden", "message": "Access denied"},
                 status=status.HTTP_403_FORBIDDEN,
@@ -803,7 +805,7 @@ class SubmissionDetailView(APIView):
     )
     @transaction.atomic
     def patch(self, request, id: str):
-        if request.user.role != RoleChoices.ADMIN:
+        if not is_staff_user(request.user):
             return Response(
                 {"statusCode": 403, "error": "Forbidden", "message": "Mentor privileges required"},
                 status=status.HTTP_403_FORBIDDEN,
@@ -894,3 +896,56 @@ class SubmissionDetailView(APIView):
 
         serializer = SubmissionSerializer(sub, context={'request': request})
         return Response(serializer.data)
+
+
+class TaskAiCheckResponseSerializer(serializers.Serializer):
+    taskId = serializers.CharField()
+    submissionId = serializers.CharField(allow_null=True)
+    hasFeedback = serializers.BooleanField()
+    feedback = serializers.CharField(allow_null=True)
+    feedbackEscaped = serializers.CharField(allow_null=True)
+    reviewedAt = serializers.DateTimeField(allow_null=True)
+    queued = serializers.BooleanField()
+
+
+class TaskAiCheckView(APIView):
+    permission_classes = (IsAuthenticated,)
+    serializer_class = EmptyRequestSerializer
+
+    @extend_schema(
+        operation_id="task_ai_check",
+        summary="Вкладка ИИ-проверки в карточке ДЗ (синхронизация с ai_feedback, экранирование HTML)",
+        request=EmptyRequestSerializer,
+        responses={200: TaskAiCheckResponseSerializer, 403: ErrorResponseSerializer, 404: ErrorResponseSerializer},
+    )
+    def post(self, request, id: str):
+        task = Task.objects.filter(id=id).first()
+        if not task:
+            return Response({"statusCode": 404, "error": "Not Found", "message": "Task not found"}, status=404)
+        if not is_staff_user(request.user) and not task_is_visible(task, request.user):
+            return Response({"statusCode": 403, "error": "Forbidden", "message": "Forbidden"}, status=403)
+        sub = Submission.objects.filter(task=task, user=request.user).order_by('-version', '-created_at').first()
+        if not sub:
+            return Response({
+                "taskId": task.id,
+                "submissionId": None,
+                "hasFeedback": False,
+                "feedback": None,
+                "feedbackEscaped": None,
+                "reviewedAt": None,
+                "queued": False,
+            })
+        queued = False
+        if not sub.ai_feedback:
+            enqueue_ai_review(sub.id, sub.solution_link or '', notify_mentors=False)
+            queued = True
+        raw = sub.ai_feedback
+        return Response({
+            "taskId": task.id,
+            "submissionId": sub.id,
+            "hasFeedback": bool(raw),
+            "feedback": raw,
+            "feedbackEscaped": html.escape(raw) if raw is not None else None,
+            "reviewedAt": sub.ai_reviewed_at,
+            "queued": queued,
+        })

@@ -14,7 +14,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from drf_spectacular.utils import extend_schema
-from admin_panel.models import User, UserAchievement, PasswordResetTicket, ShopOrderStatus
+from admin_panel.models import Notification, User, UserAchievement, PasswordResetTicket, ShopOrderStatus
 from admin_panel.serializers import (
     UserProfileSerializer,
     ChangePasswordSerializer,
@@ -46,6 +46,11 @@ class CurrentUserResponseSerializer(ShopBalanceSerializer):
     telegramUsername = serializers.CharField(allow_null=True)
     streakFreezes = serializers.IntegerField()
     deadlineBoosters = serializers.IntegerField()
+    availableRoles = serializers.ListField(child=serializers.CharField())
+    activeRole = serializers.CharField()
+    baseRole = serializers.CharField()
+    referralCode = serializers.CharField(allow_null=True)
+    unreadNotificationsCount = serializers.IntegerField()
     stats = CurrentUserStatsSerializer()
 
 
@@ -157,12 +162,18 @@ class CurrentUserView(APIView):
             "tasksAcceptedCount": accepted_count,
             "streakCount": user.streak_count or 0,
         }
+        unread_cnt = Notification.objects.filter(user=user, is_read=False).count()
         return Response({
             "user": data,
             "isTelegramConnected": bool(user.telegram_chat_id),
             "telegramUsername": user.telegram_username,
             "streakFreezes": user.streak_freezes or 0,
             "deadlineBoosters": user.deadline_boosters or 0,
+            "availableRoles": data.get("availableRoles", []),
+            "activeRole": data.get("activeRole"),
+            "baseRole": data.get("baseRole"),
+            "referralCode": data.get("referralCode"),
+            "unreadNotificationsCount": unread_cnt,
             "stats": stats,
             "totalEarnedPoints": earned_points,
             "spentPoints": spent_points,

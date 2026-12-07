@@ -4,15 +4,23 @@ from admin_panel.models import RoleChoices
 
 
 def is_owner(user):
-    return bool(user and user.is_authenticated and getattr(user, 'role', None) == RoleChoices.ADMIN
-                and settings.PLATFORM_OWNER_USER_ID
-                and str(user.pk) == settings.PLATFORM_OWNER_USER_ID)
+    return bool(
+        user
+        and user.is_authenticated
+        and getattr(user, 'role', None) in (RoleChoices.ADMIN, RoleChoices.OWNER)
+        and settings.PLATFORM_OWNER_USER_ID
+        and str(user.pk) == settings.PLATFORM_OWNER_USER_ID
+    )
 
 
 def is_admin_owner(user):
-    return bool(user and user.is_authenticated and user.is_superuser
-                and settings.PLATFORM_OWNER_ADMIN_ID
-                and str(user.pk) == settings.PLATFORM_OWNER_ADMIN_ID)
+    return bool(
+        user
+        and user.is_authenticated
+        and user.is_superuser
+        and settings.PLATFORM_OWNER_ADMIN_ID
+        and str(user.pk) == settings.PLATFORM_OWNER_ADMIN_ID
+    )
 
 
 class IsOwner(BasePermission):

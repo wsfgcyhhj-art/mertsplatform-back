@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from django.templatetags.static import static
@@ -41,6 +42,11 @@ RENDER_EXTERNAL_HOSTNAME = os.getenv('RENDER_EXTERNAL_HOSTNAME', '')
 if RENDER_EXTERNAL_HOSTNAME:
     ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173' if DEBUG or TESTING else '').rstrip('/')
+
+_raw_admin_path = os.getenv('ADMIN_URL_PATH', 'admin/').strip().strip('/')
+if not re.fullmatch(r'[A-Za-z0-9_-]{3,64}', _raw_admin_path):
+    raise ImproperlyConfigured('ADMIN_URL_PATH must be a safe URL slug (3-64 chars: A-Za-z0-9_-).')
+ADMIN_URL_PATH = f'{_raw_admin_path}/'
 
 
 def _parse_origins(raw: str) -> list[str]:
@@ -403,6 +409,16 @@ SPECTACULAR_SETTINGS = {
         'HackathonPhaseEnum': 'admin_panel.models.HackathonStatus',
         'ShopOrderStatusEnum': 'admin_panel.models.ShopOrderStatus',
         'ShopItemTypeEnum': 'admin_panel.models.ShopItemTypeChoices',
+        'RoleChoicesEnum': 'admin_panel.models.RoleChoices',
+        'AchievementCategoryEnum': 'admin_panel.models.AchievementCategoryChoices',
+        'FeedbackCategoryEnum': 'admin_panel.models.FeedbackCategory',
+        'FeedbackStatusEnum': 'admin_panel.models.FeedbackStatus',
+        'HelpRequestStatusEnum': 'admin_panel.models.HelpRequestStatus',
+        'ReferralStatusEnum': 'admin_panel.models.ReferralStatus',
+        'AttendanceStatusEnum': 'admin_panel.models.AttendanceStatus',
+        'ScheduleLessonTypeEnum': 'admin_panel.models.ScheduleLessonType',
+        'StudentDocumentTypeEnum': 'admin_panel.models.StudentDocumentType',
+        'GeekCoinTransactionTypeEnum': 'admin_panel.models.GeekCoinTransactionType',
     },
     'TITLE': 'MertsPlatform LMS API',
     'DESCRIPTION': 'Production REST API for MertsPlatform: Authentication, Curriculum, Homework Submissions, Media Assets & Dynamic Gamification Engine.',

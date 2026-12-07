@@ -106,7 +106,8 @@ class AdminLoginThrottleMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.method == 'POST' and request.path.rstrip('/') == '/admin/login':
+        admin_login_path = f"/{settings.ADMIN_URL_PATH.strip('/')}/login"
+        if request.method == 'POST' and request.path.rstrip('/') == admin_login_path:
             from django.db import ProgrammingError, OperationalError
             try:
                 allowed = consume_auth_attempt(client_ip(request), request.POST.get('username', ''), scope='admin_login')

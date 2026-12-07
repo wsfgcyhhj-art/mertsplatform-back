@@ -2657,3 +2657,63 @@ class ShopOrderAdmin(ModelAdmin):
         order_ids = list(queryset.values_list('pk', flat=True))
         changed = sum(process_order(order_id, status, request.user) for order_id in order_ids)
         self.message_user(request, f'Обработано: {changed}. Пропущено: {len(order_ids) - changed}.')
+
+
+from .models import (
+    DiscountRegulation,
+    GeekCoinTransaction,
+    HelpRequest,
+    MentorAccount,
+    ScheduleSession,
+    StaffGroupAssignment,
+    StudentDocument,
+    StudentFeedback,
+)
+
+
+@admin.register(StaffGroupAssignment)
+class StaffGroupAssignmentAdmin(ModelAdmin):
+    list_display = ('user', 'group', 'role', 'created_at')
+    list_filter = ('role',)
+
+
+@admin.register(MentorAccount)
+class MentorAccountAdmin(ModelAdmin):
+    list_display = ('mentor', 'balance', 'total_earned', 'total_paid_out', 'qr_token')
+    readonly_fields = ('id', 'qr_token', 'balance', 'total_earned', 'total_paid_out', 'created_at', 'updated_at')
+
+
+@admin.register(GeekCoinTransaction)
+class GeekCoinTransactionAdmin(ModelAdmin):
+    list_display = ('tx_type', 'mentor_account', 'amount', 'year_month', 'created_at')
+    list_filter = ('tx_type', 'year_month')
+    readonly_fields = ('id', 'created_at')
+
+
+@admin.register(DiscountRegulation)
+class DiscountRegulationAdmin(ModelAdmin):
+    list_display = ('amount_som', 'min_hw_point', 'max_hw_point', 'min_test_point', 'max_test_point', 'min_attendance_count', 'is_active')
+
+
+@admin.register(ScheduleSession)
+class ScheduleSessionAdmin(ModelAdmin):
+    list_display = ('title', 'group', 'month', 'lesson_number', 'starts_at', 'lesson_type')
+    list_filter = ('lesson_type', 'month')
+
+
+@admin.register(HelpRequest)
+class HelpRequestAdmin(ModelAdmin):
+    list_display = ('title', 'student', 'mentor', 'status', 'reward_amount', 'created_at')
+    list_filter = ('status',)
+
+
+@admin.register(StudentDocument)
+class StudentDocumentAdmin(ModelAdmin):
+    list_display = ('title', 'user', 'doc_type', 'created_at')
+    list_filter = ('doc_type',)
+
+
+@admin.register(StudentFeedback)
+class StudentFeedbackAdmin(ModelAdmin):
+    list_display = ('subject', 'user', 'category', 'status', 'created_at')
+    list_filter = ('category', 'status')

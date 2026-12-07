@@ -1,5 +1,6 @@
 """Keep admin schema failures actionable without bypassing authentication."""
 import logging
+from django.conf import settings
 from django.db import ProgrammingError, OperationalError
 from django.http import HttpResponse
 from django.utils.deprecation import MiddlewareMixin
@@ -7,8 +8,9 @@ from django.utils.deprecation import MiddlewareMixin
 
 class AdminSchemaGuard(MiddlewareMixin):
     def process_exception(self, request, exception):
-        if not (request.path.rstrip('/') in ('/admin', '/admin/login') or
-                request.path.startswith('/admin/admin_panel/')):
+        prefix = '/' + settings.ADMIN_URL_PATH.strip('/')
+        if not (request.path.rstrip('/') in (prefix, f'{prefix}/login') or
+                request.path.startswith(f'{prefix}/admin_panel/')):
             return None
         if not isinstance(exception, (ProgrammingError, OperationalError)):
             return None

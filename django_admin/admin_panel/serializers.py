@@ -1,3 +1,4 @@
+import html
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import URLValidator
@@ -68,6 +69,11 @@ class UserProfileSerializer(serializers.ModelSerializer):
     unlockedAvatarFrames = serializers.JSONField(source='unlocked_avatar_frames', read_only=True)
     totalScore = serializers.SerializerMethodField()
     tasksAcceptedCount = serializers.SerializerMethodField()
+    baseRole = serializers.SerializerMethodField()
+    activeRole = serializers.SerializerMethodField()
+    availableRoles = serializers.SerializerMethodField()
+    referralCode = serializers.CharField(source='referral_code', read_only=True, allow_null=True)
+    seniorMentorId = serializers.CharField(source='senior_mentor_id', read_only=True, allow_null=True)
 
     class Meta:
         model = User
@@ -75,6 +81,11 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'id',
             'login',
             'role',
+            'baseRole',
+            'activeRole',
+            'availableRoles',
+            'referralCode',
+            'seniorMentorId',
             'name',
             'telegram',
             'has_subscription', 'subscription_expires_at', 'must_change_password',
@@ -123,6 +134,21 @@ class UserProfileSerializer(serializers.ModelSerializer):
         if annotated is not None:
             return int(annotated)
         return obj.accepted_tasks_count()
+
+    @extend_schema_field(serializers.CharField)
+    def get_baseRole(self, obj) -> str:
+        from admin_panel.services.rbac_service import canonical_role
+        return canonical_role(obj.role)
+
+    @extend_schema_field(serializers.CharField)
+    def get_activeRole(self, obj) -> str:
+        from admin_panel.services.rbac_service import get_active_role
+        return get_active_role(obj)
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_availableRoles(self, obj) -> list[str]:
+        from admin_panel.services.rbac_service import get_available_roles
+        return get_available_roles(obj)
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -286,6 +312,13 @@ class TaskSerializer(serializers.ModelSerializer):
         }
 
 
+class AiCheckInfoSerializer(serializers.Serializer):
+    hasFeedback = serializers.BooleanField()
+    feedback = serializers.CharField(allow_null=True)
+    feedbackEscaped = serializers.CharField(allow_null=True)
+    reviewedAt = serializers.DateTimeField(allow_null=True)
+
+
 class SubmissionSerializer(serializers.ModelSerializer):
     userId = serializers.CharField(source='user_id')
     taskId = serializers.CharField(source='task_id')
@@ -295,6 +328,7 @@ class SubmissionSerializer(serializers.ModelSerializer):
     voiceFeedbackUrl = serializers.CharField(source='voice_feedback_url', allow_null=True, required=False)
     aiFeedback = serializers.CharField(source='ai_feedback', allow_null=True, read_only=True)
     aiReviewedAt = serializers.DateTimeField(source='ai_reviewed_at', allow_null=True, read_only=True)
+    aiCheck = serializers.SerializerMethodField()
     reviewedAt = serializers.DateTimeField(source='reviewed_at', allow_null=True, read_only=True)
     createdAt = serializers.DateTimeField(source='created_at', read_only=True)
     updatedAt = serializers.DateTimeField(source='updated_at', read_only=True)
@@ -317,12 +351,23 @@ class SubmissionSerializer(serializers.ModelSerializer):
             'voiceFeedbackUrl',
             'aiFeedback',
             'aiReviewedAt',
+            'aiCheck',
             'reviewedAt',
             'createdAt',
             'updatedAt',
             'user',
             'task',
         )
+
+    @extend_schema_field(AiCheckInfoSerializer)
+    def get_aiCheck(self, obj):
+        raw = obj.ai_feedback
+        return {
+            'hasFeedback': bool(raw),
+            'feedback': raw,
+            'feedbackEscaped': html.escape(raw) if raw is not None else None,
+            'reviewedAt': obj.ai_reviewed_at,
+        }
 
 
 class ScoreAdjustmentSerializer(serializers.ModelSerializer):

@@ -16,6 +16,6 @@ port = http,https
 logpath = /var/log/nginx/mertsplatform-login.log
 backend = polling
 banaction = nftables-multiport
-maxretry = 5
+maxretry = 3
 findtime = 10m
 bantime = 15m

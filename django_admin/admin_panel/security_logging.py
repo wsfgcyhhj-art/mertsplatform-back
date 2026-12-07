@@ -1,6 +1,7 @@
 import json
 import logging
 
+from django.conf import settings
 from django.contrib.auth.signals import user_login_failed
 from django.dispatch import receiver
 
@@ -25,7 +26,8 @@ def log_security_event(request, event, status, *, login=None):
 
 @receiver(user_login_failed)
 def mark_admin_login_failure(sender, request, credentials, **kwargs):
-    if request is not None and request.method == 'POST' and request.path == '/admin/login/':
+    admin_login_path = f"/{settings.ADMIN_URL_PATH.strip('/')}/login/"
+    if request is not None and request.method == 'POST' and request.path == admin_login_path:
         request.security_admin_login_failed = credentials.get('username', '')
 
 

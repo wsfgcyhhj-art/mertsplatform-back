@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from django.db import models, transaction
 from django.utils import timezone
@@ -15,8 +16,12 @@ def generate_uuid() -> str:
 
 
 class RoleChoices(models.TextChoices):
-    STUDENT = 'STUDENT', 'Студент (STUDENT)'
-    ADMIN = 'ADMIN', 'Администратор (ADMIN)'
+    STUDENT = 'STUDENT', 'Ученик (STUDENT)'
+    MENTOR = 'MENTOR', 'Ментор (MENTOR)'
+    SENIOR_MENTOR = 'SENIOR_MENTOR', 'Старший ментор (SENIOR_MENTOR)'
+    CURATOR = 'CURATOR', 'Куратор (CURATOR)'
+    OWNER = 'OWNER', 'Руководитель (OWNER)'
+    ADMIN = 'ADMIN', 'Администратор (legacy OWNER)'
 
 
 class SubmissionStatusChoices(models.TextChoices):
@@ -132,8 +137,30 @@ class User(AtomicModel):
         blank=True,
         related_name='students',
         db_column='mentor_id',
-        limit_choices_to={'role': RoleChoices.ADMIN},
+        limit_choices_to={'role__in': [RoleChoices.ADMIN, RoleChoices.OWNER, RoleChoices.CURATOR, RoleChoices.SENIOR_MENTOR, RoleChoices.MENTOR]},
         verbose_name='Персональный ментор',
+    )
+    senior_mentor = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='subordinate_mentors',
+        db_column='senior_mentor_id',
+        limit_choices_to={'role__in': [RoleChoices.SENIOR_MENTOR, RoleChoices.CURATOR, RoleChoices.OWNER, RoleChoices.ADMIN]},
+        verbose_name='Старший ментор',
+    )
+    assigned_roles = models.JSONField('Назначенные роли', default=list, blank=True)
+    active_role = models.CharField('Активная роль в интерфейсе', max_length=32, blank=True, null=True)
+    referral_code = models.CharField('Реферальный код', max_length=32, unique=True, blank=True, null=True)
+    referred_by = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='referrals',
+        db_column='referred_by_id',
+        verbose_name='Пригласил',
     )
     created_at = models.DateTimeField('Дата создания', default=timezone.now)
     updated_at = models.DateTimeField('Дата обновления', default=timezone.now)
@@ -158,11 +185,11 @@ class User(AtomicModel):
 
     @property
     def is_staff(self):
-        return self.role == RoleChoices.ADMIN
+        return self.role in (RoleChoices.ADMIN, RoleChoices.OWNER, RoleChoices.CURATOR)
 
     @property
     def is_superuser(self):
-        return self.role == RoleChoices.ADMIN
+        return self.role in (RoleChoices.ADMIN, RoleChoices.OWNER)
 
     def check_password(self, raw_password: str) -> bool:
         from django.contrib.auth.hashers import check_password
@@ -219,6 +246,8 @@ class User(AtomicModel):
             extracted = parse_month_from_group_name(self.group_number)
             if extracted > 1:
                 self.current_month = extracted
+        if not self.referral_code:
+            self.referral_code = f'MP-{secrets.token_hex(4).upper()}'
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -911,3 +940,422 @@ class AuthVignetteItem(models.Model):
         ordering = ('screen', 'id')
         verbose_name = 'Карточка виньетки'
         verbose_name_plural = 'Виньетки (Вход / Регистрация)'
+
+
+# --- Geeks Wave 1 Port Models ---
+
+
+class StaffGroupAssignment(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='group_assignments', db_column='user_id')
+    group = models.ForeignKey(StudyGroup, on_delete=models.CASCADE, related_name='staff_assignments', db_column='group_id')
+    role = models.CharField('Роль в группе', max_length=32, choices=RoleChoices.choices)
+    created_at = models.DateTimeField('Дата назначения', default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'StaffGroupAssignment'
+        constraints = [
+            models.UniqueConstraint(fields=('user', 'group', 'role'), name='staff_group_assignment_unique'),
+        ]
+        verbose_name = 'Назначение сотрудника на группу'
+        verbose_name_plural = 'Назначения сотрудников на группы'
+
+
+class GeekCoinMonthAllowance(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='geekcoin_allowances', db_column='user_id')
+    year_month = models.CharField('Месяц (YYYY-MM)', max_length=7)
+    transfers_limit = models.PositiveSmallIntegerField('Лимит переводов', default=4)
+    transfers_used = models.PositiveSmallIntegerField('Использовано переводов', default=0)
+    nominal_amount = models.IntegerField('Номинал перевода', default=200)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'GeekCoinMonthAllowance'
+        constraints = [
+            models.UniqueConstraint(fields=('user', 'year_month'), name='geekcoin_allowance_user_ym_unique'),
+        ]
+
+
+class MentorAccount(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    mentor = models.OneToOneField(User, on_delete=models.CASCADE, related_name='mentor_account', db_column='mentor_id')
+    qr_token = models.CharField('QR-токен ментора', max_length=64, unique=True)
+    balance = models.IntegerField('Текущий баланс (GeekCoins)', default=0)
+    total_earned = models.IntegerField('Всего начислено', default=0)
+    total_paid_out = models.IntegerField('Всего выплачено', default=0)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'MentorAccount'
+        verbose_name = 'Лицевой счёт ментора'
+        verbose_name_plural = 'Лицевые счета менторов'
+
+
+class GeekCoinTransactionType(models.TextChoices):
+    TRANSFER_IN = 'TRANSFER_IN', 'Перевод от ученика (TRANSFER_IN)'
+    BONUS = 'BONUS', 'Бонус (BONUS)'
+    PAYOUT = 'PAYOUT', 'Выплата (PAYOUT)'
+
+
+class ScheduleLessonType(models.TextChoices):
+    OFFLINE = 'OFFLINE', 'Оффлайн'
+    ONLINE = 'ONLINE', 'Онлайн'
+
+
+class ScheduleSession(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    group = models.ForeignKey(StudyGroup, on_delete=models.CASCADE, related_name='schedule_sessions', db_column='group_id')
+    lesson = models.ForeignKey(Lesson, on_delete=models.SET_NULL, null=True, blank=True, related_name='schedule_sessions', db_column='lesson_id')
+    title = models.CharField('Название занятия', max_length=255)
+    month = models.IntegerField('Месяц', default=1)
+    lesson_number = models.IntegerField('Номер урока', default=1)
+    starts_at = models.DateTimeField('Начало занятия')
+    ends_at = models.DateTimeField('Окончание занятия', null=True, blank=True)
+    room = models.CharField('Аудитория', max_length=64, blank=True, default='')
+    floor = models.CharField('Этаж', max_length=32, blank=True, default='')
+    lesson_type = models.CharField('Формат', max_length=16, choices=ScheduleLessonType.choices, default=ScheduleLessonType.OFFLINE)
+    stream_url = models.CharField('Ссылка на стрим', max_length=500, blank=True, default='')
+    qr_token = models.CharField('QR-токен посещаемости', max_length=64, unique=True)
+    qr_expires_at = models.DateTimeField('Срок действия QR', null=True, blank=True)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_sessions', db_column='created_by_id')
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'ScheduleSession'
+        ordering = ['starts_at']
+
+
+class HelpRequestStatus(models.TextChoices):
+    OPEN = 'OPEN', 'Открыт'
+    IN_PROGRESS = 'IN_PROGRESS', 'В работе'
+    RESOLVED = 'RESOLVED', 'Решён'
+    CANCELLED = 'CANCELLED', 'Отменён'
+
+
+class HelpRequest(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='help_requests', db_column='student_id')
+    mentor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='assigned_help_requests', db_column='mentor_id')
+    group = models.ForeignKey(StudyGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name='help_requests', db_column='group_id')
+    task = models.ForeignKey(Task, on_delete=models.SET_NULL, null=True, blank=True, related_name='help_requests', db_column='task_id')
+    lesson = models.ForeignKey(Lesson, on_delete=models.SET_NULL, null=True, blank=True, related_name='help_requests', db_column='lesson_id')
+    title = models.CharField('Тема вопроса', max_length=255)
+    description = models.TextField('Описание проблемы', blank=True, default='')
+    status = models.CharField('Статус', max_length=24, choices=HelpRequestStatus.choices, default=HelpRequestStatus.OPEN)
+    reward_amount = models.IntegerField('Вознаграждение (GeekCoins)', default=200)
+    geekcoin_tx_id = models.CharField('ID транзакции', max_length=64, blank=True, null=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        managed = False
+        db_table = 'HelpRequest'
+        ordering = ['-created_at']
+
+
+class GeekCoinTransaction(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    tx_type = models.CharField('Тип операции', max_length=24, choices=GeekCoinTransactionType.choices)
+    mentor_account = models.ForeignKey(MentorAccount, on_delete=models.CASCADE, related_name='transactions', db_column='mentor_account_id')
+    from_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='sent_geekcoin_transactions', db_column='from_user_id')
+    performed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='performed_geekcoin_transactions', db_column='performed_by_id')
+    help_request = models.ForeignKey(HelpRequest, on_delete=models.SET_NULL, null=True, blank=True, related_name='geekcoin_transactions', db_column='help_request_id')
+    amount = models.IntegerField('Сумма (GeekCoins)')
+    year_month = models.CharField('Месяц (YYYY-MM)', max_length=7)
+    idempotency_key = models.CharField(max_length=128, unique=True, null=True, blank=True)
+    comment = models.TextField('Комментарий', blank=True, default='')
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'GeekCoinTransaction'
+        ordering = ['-created_at']
+
+
+class AttendanceStatus(models.TextChoices):
+    OFFLINE = '1', 'Оффлайн (1)'
+    ONLINE = 'ONLINE', 'Онлайн'
+    ABSENT = '0', 'Пропуск (0)'
+
+
+class AttendanceRecord(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='attendance_records', db_column='user_id')
+    group = models.ForeignKey(StudyGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name='attendance_records', db_column='group_id')
+    lesson = models.ForeignKey(Lesson, on_delete=models.SET_NULL, null=True, blank=True, related_name='attendance_records', db_column='lesson_id')
+    schedule_session = models.ForeignKey(ScheduleSession, on_delete=models.SET_NULL, null=True, blank=True, related_name='attendance_records', db_column='schedule_session_id')
+    month = models.IntegerField('Месяц', default=1)
+    lesson_number = models.IntegerField('Урок №', default=1)
+    status = models.CharField('Статус', max_length=16, choices=AttendanceStatus.choices, default=AttendanceStatus.OFFLINE)
+    marked_via_qr = models.BooleanField('Через QR', default=False)
+    marked_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='marked_attendance_records', db_column='marked_by_id')
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'AttendanceRecord'
+        constraints = [
+            models.UniqueConstraint(fields=('user', 'month', 'lesson_number'), name='attendance_user_month_lesson_unique'),
+        ]
+
+
+class StandUpScore(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='standup_scores', db_column='user_id')
+    month = models.IntegerField('Месяц', default=1)
+    score = models.IntegerField('Баллы StandUp', default=0)
+    updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='updated_standup_scores', db_column='updated_by_id')
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'StandUpScore'
+        constraints = [
+            models.UniqueConstraint(fields=('user', 'month'), name='standup_user_month_unique'),
+        ]
+
+
+class ControlWorkScore(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='control_work_scores', db_column='user_id')
+    month = models.IntegerField('Месяц', default=1)
+    work_number = models.PositiveSmallIntegerField('Контрольная №', default=1)
+    score = models.IntegerField('Балл', default=0)
+    comment = models.TextField('Комментарий', blank=True, default='')
+    graded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='graded_control_works', db_column='graded_by_id')
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'ControlWorkScore'
+        constraints = [
+            models.UniqueConstraint(fields=('user', 'month', 'work_number'), name='control_work_user_month_num_unique'),
+        ]
+
+
+class DiscountRegulation(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    amount_som = models.IntegerField('Сумма скидки (сом)')
+    min_hw_point = models.IntegerField('Мин. баллы за ДЗ')
+    max_hw_point = models.IntegerField('Макс. баллы за ДЗ')
+    min_test_point = models.IntegerField('Мин. баллы за контрольные')
+    max_test_point = models.IntegerField('Макс. баллы за контрольные')
+    min_attendance_count = models.IntegerField('Мин. кол-во посещений')
+    is_active = models.BooleanField('Активно', default=True)
+    order = models.IntegerField('Порядок', default=1)
+
+    class Meta:
+        managed = False
+        db_table = 'DiscountRegulation'
+        ordering = ['-amount_som', 'order']
+
+
+class AssistantConversation(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='assistant_conversations', db_column='user_id')
+    title = models.CharField('Заголовок', max_length=255, default='Новый диалог')
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'AssistantConversation'
+        ordering = ['-updated_at']
+
+
+class AssistantMessage(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    conversation = models.ForeignKey(AssistantConversation, on_delete=models.CASCADE, related_name='messages', db_column='conversation_id')
+    role = models.CharField(max_length=16)  # user | assistant
+    content = models.TextField()
+    sources = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'AssistantMessage'
+        ordering = ['created_at']
+
+
+class Notification(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications', db_column='user_id')
+    kind = models.CharField(max_length=48, default='SYSTEM')
+    title = models.CharField(max_length=255)
+    body = models.TextField(blank=True, default='')
+    payload = models.JSONField(default=dict, blank=True)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'Notification'
+        ordering = ['-created_at']
+
+
+class ChatRoom(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    name = models.CharField(max_length=255)
+    is_group = models.BooleanField(default=True)
+    group = models.ForeignKey(StudyGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name='chat_rooms', db_column='group_id')
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'ChatRoom'
+        ordering = ['-updated_at']
+
+
+class ChatParticipant(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    room = models.ForeignKey(ChatRoom, on_delete=models.CASCADE, related_name='participants', db_column='room_id')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='chat_participations', db_column='user_id')
+    last_read_at = models.DateTimeField(null=True, blank=True)
+    joined_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'ChatParticipant'
+        constraints = [
+            models.UniqueConstraint(fields=('room', 'user'), name='chat_participant_room_user_unique'),
+        ]
+
+
+class ChatMessage(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    room = models.ForeignKey(ChatRoom, on_delete=models.CASCADE, related_name='messages', db_column='room_id')
+    sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name='chat_messages', db_column='sender_id')
+    content = models.TextField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'ChatMessage'
+        ordering = ['created_at']
+
+
+class LessonQuiz(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    lesson = models.OneToOneField(Lesson, on_delete=models.CASCADE, related_name='quiz', db_column='lesson_id')
+    title = models.CharField(max_length=255)
+    passing_score = models.IntegerField(default=70)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'LessonQuiz'
+
+
+class QuizQuestion(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    quiz = models.ForeignKey(LessonQuiz, on_delete=models.CASCADE, related_name='questions', db_column='quiz_id')
+    order = models.IntegerField(default=1)
+    question = models.TextField()
+    options = models.JSONField(default=list)
+    correct_index = models.IntegerField(default=0)
+
+    class Meta:
+        managed = False
+        db_table = 'QuizQuestion'
+        ordering = ['order']
+
+
+class QuizAttempt(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    quiz = models.ForeignKey(LessonQuiz, on_delete=models.CASCADE, related_name='attempts', db_column='quiz_id')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='quiz_attempts', db_column='user_id')
+    answers = models.JSONField(default=list)
+    score = models.IntegerField(default=0)
+    max_score = models.IntegerField(default=0)
+    passed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'QuizAttempt'
+        ordering = ['-created_at']
+
+
+class StudentDocumentType(models.TextChoices):
+    CERTIFICATE = 'CERTIFICATE', 'Сертификат'
+    CONTRACT = 'CONTRACT', 'Договор / Оферта'
+    WELCOME = 'WELCOME', 'Welcome Letter'
+    OTHER = 'OTHER', 'Другой документ'
+
+
+class StudentDocument(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='documents', db_column='user_id')
+    doc_type = models.CharField(max_length=24, choices=StudentDocumentType.choices, default=StudentDocumentType.CERTIFICATE)
+    title = models.CharField(max_length=255)
+    media_asset = models.ForeignKey(MediaAsset, on_delete=models.SET_NULL, null=True, blank=True, db_column='media_asset_id')
+    file_url = models.CharField(max_length=500, blank=True, default='')
+    issued_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='issued_documents', db_column='issued_by_id')
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'StudentDocument'
+        ordering = ['-created_at']
+
+
+class ReferralStatus(models.TextChoices):
+    PENDING = 'PENDING', 'Ожидает подтверждения'
+    APPROVED = 'APPROVED', 'Подтверждён'
+    REJECTED = 'REJECTED', 'Отклонён'
+
+
+class ReferralReward(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    referrer = models.ForeignKey(User, on_delete=models.CASCADE, related_name='referral_rewards', db_column='referrer_id')
+    referred_user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='referral_source', db_column='referred_user_id')
+    reward_coins = models.IntegerField(default=1000)
+    status = models.CharField(max_length=16, choices=ReferralStatus.choices, default=ReferralStatus.PENDING)
+    approved_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_referrals', db_column='approved_by_id')
+    created_at = models.DateTimeField(default=timezone.now)
+    approved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        managed = False
+        db_table = 'ReferralReward'
+        ordering = ['-created_at']
+
+
+class FeedbackCategory(models.TextChoices):
+    COMPLAINT = 'COMPLAINT', 'Жалоба'
+    SUGGESTION = 'SUGGESTION', 'Предложение'
+    MENTOR_APPLICATION = 'MENTOR_APPLICATION', 'Заявка в менторы/преподаватели'
+
+
+class FeedbackStatus(models.TextChoices):
+    NEW = 'NEW', 'Новое'
+    REVIEWED = 'REVIEWED', 'Рассмотрено'
+    CLOSED = 'CLOSED', 'Закрыто'
+
+
+class StudentFeedback(models.Model):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='feedbacks', db_column='user_id')
+    category = models.CharField(max_length=32, choices=FeedbackCategory.choices, default=FeedbackCategory.SUGGESTION)
+    subject = models.CharField(max_length=255)
+    message = models.TextField()
+    status = models.CharField(max_length=16, choices=FeedbackStatus.choices, default=FeedbackStatus.NEW)
+    staff_reply = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'StudentFeedback'
+        ordering = ['-created_at']
