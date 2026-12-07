@@ -1,0 +1,16 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<form method="post" class="max-w-xl space-y-4">
+  {% csrf_token %}
+  <p>Выбрано студентов: {{ queryset|length }}</p>
+  {% for student in queryset %}
+    <input type="hidden" name="{{ action_checkbox_name }}" value="{{ student.pk }}">
+  {% endfor %}
+  <input type="hidden" name="action" value="award_bulk_bonus">
+  <input type="hidden" name="apply" value="1">
+  {{ form.as_p }}
+  <button type="submit" class="bg-primary-600 text-white rounded px-4 py-2">Начислить баллы</button>
+  <a href=".">Отмена</a>
+</form>
+{% endblock %}

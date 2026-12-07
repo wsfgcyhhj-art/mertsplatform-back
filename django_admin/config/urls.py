@@ -1,3 +1,9 @@
+from admin_panel.views.hackathon_views import (
+    HackathonDetailView, HackathonListView, HackathonRegisterTeamView, HackathonSubmitView,
+)
+from admin_panel.views.roadmap_views import LessonCompletionView, RoadmapView
+from admin_panel.views.tutor_views import TutorAskView, TutorQuotaView
+from admin_panel.views.portfolio_views import PublicPortfolioView
 from admin_panel.admin import burnout_nudge_view
 from admin_panel.views.shop_views import MyShopOrdersView, ShopBalanceView, ShopOrdersView, ShopProductsView
 from admin_panel.views.auth_views import CsrfTokenView
@@ -88,6 +94,7 @@ urlpatterns = [
     path('api/v1/auth/telegram-webapp/link', TelegramWebAppLinkView.as_view(), name='auth-telegram-webapp-link'),
 
     # Current User Profile & Settings
+    path('api/v1/public/portfolio/<str:login>', PublicPortfolioView.as_view(), name='public-portfolio'),
     path('api/v1/users/me', CurrentUserView.as_view(), name='users-me'),
     path('api/v1/users/me/password', ChangePasswordView.as_view(), name='users-me-password'),
     path('api/v1/users/me/avatar', AvatarUploadView.as_view(), name='users-me-avatar'),
@@ -110,6 +117,14 @@ urlpatterns = [
     path('api/v1/media/<str:id>', MediaAssetDetailView.as_view(), name='media-detail'),
 
     # Curriculum: Lessons & Tasks
+    path('api/v1/tutor/quota', TutorQuotaView.as_view(), name='tutor-quota'),
+    path('api/v1/lessons/<str:lesson_id>/tutor/ask', TutorAskView.as_view(), name='lesson-tutor-ask'),
+    path('api/v1/hackathons', HackathonListView.as_view(), name='hackathon-list'),
+    path('api/v1/hackathons/<str:hackathon_id>', HackathonDetailView.as_view(), name='hackathon-detail'),
+    path('api/v1/hackathons/<str:hackathon_id>/register-team', HackathonRegisterTeamView.as_view(), name='hackathon-register'),
+    path('api/v1/hackathons/<str:hackathon_id>/submit', HackathonSubmitView.as_view(), name='hackathon-submit'),
+    path('api/v1/roadmap', RoadmapView.as_view(), name='roadmap'),
+    path('api/v1/lessons/<str:lesson_id>/complete', LessonCompletionView.as_view(), name='lesson-complete'),
     path('api/v1/lessons', LessonsListView.as_view(), name='lessons-list'),
     path('api/v1/tasks', TasksListView.as_view(), name='tasks-list'),
     path('api/v1/tasks/<str:id>', TaskDetailView.as_view(), name='task-detail'),

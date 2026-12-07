@@ -314,7 +314,7 @@ def evaluate_user_achievements(
     user = User.objects.filter(id=user_id).first()
     current_streak = user.streak_count if user else 0
 
-    adj_sum = ScoreAdjustment.objects.filter(user_id=user_id).aggregate(s=Sum('amount'))['s'] or 0
+    adj_sum = ScoreAdjustment.objects.filter(user_id=user_id, counts_toward_score=True).aggregate(s=Sum('amount'))['s'] or 0
     accepted_subs = [s for s in all_submissions if s.status == SubmissionStatusChoices.ACCEPTED]
     latest = {}
     for submission in sorted(accepted_subs, key=lambda s: (s.version, s.created_at, s.id)):

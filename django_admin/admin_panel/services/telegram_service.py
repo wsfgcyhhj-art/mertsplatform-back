@@ -415,7 +415,11 @@ def notify_score_adjustment_granted(adjustment: ScoreAdjustment):
 
     profile_link = f"{get_frontend_url()}/profile"
 
-    if adjustment.amount > 0:
+    if not adjustment.counts_toward_score:
+        header = "🏆 <b>Начислены призовые монеты!</b>"
+        amount_text = f"Начислено: <b>+{adjustment.amount} монет</b>"
+        amount_str = f"+{adjustment.amount}"
+    elif adjustment.amount > 0:
         header = "⚡ <b>Начислены бонусные баллы!</b>"
         amount_text = f"Начислено: <b>+{adjustment.amount} баллов</b>"
         amount_str = f"+{adjustment.amount}"

@@ -161,7 +161,8 @@ def on_score_adjustment_post_save(sender, instance: ScoreAdjustment, created, **
     """
     5) Auto-evaluates TOTAL_SCORE achievements and notifies student about score adjustment.
     """
-    evaluate_user_achievements(instance.user_id, trigger_filter='SCORE_ADJUSTED')
+    if instance.counts_toward_score:
+        evaluate_user_achievements(instance.user_id, trigger_filter='SCORE_ADJUSTED')
 
     if created:
         notify_score_adjustment_granted(instance)

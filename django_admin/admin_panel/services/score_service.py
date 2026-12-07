@@ -22,7 +22,7 @@ def annotate_user_scores(users_qs, month=None):
 
     accepted_filter = Q(user_id=OuterRef('pk'), status=SubmissionStatusChoices.ACCEPTED, id=Subquery(latest_sub_id))
     sent_filter = Q(user_id=OuterRef('pk'))
-    adj_filter = Q(user_id=OuterRef('pk'))
+    adj_filter = Q(user_id=OuterRef('pk'), counts_toward_score=True)
     if month is not None:
         accepted_filter &= Q(task__month=month)
         sent_filter &= Q(task__month=month)

@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 from admin_panel.achievement_icons import to_absolute_media_url
 from admin_panel.api_utils import validate_safe_url
@@ -50,6 +50,7 @@ class CurrentUserResponseSerializer(ShopBalanceSerializer):
 
 
 class UserProfileUpdateRequestSerializer(serializers.Serializer):
+    isPublicPortfolio = serializers.BooleanField(required=False)
     name = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=255)
     telegram = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=255)
     avatarUrl = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=500)
@@ -136,14 +137,17 @@ class CurrentUserView(APIView):
         )
         homework_total = hw_agg['total'] or 0
         accepted_count = hw_agg['cnt'] or 0
-        adjustments_total = user.score_adjustments.aggregate(total=Sum('amount', default=0))['total'] or 0
+        adjustments = user.score_adjustments.aggregate(
+            coins=Sum('amount', default=0),
+            score=Sum('amount', filter=Q(counts_toward_score=True), default=0),
+        )
         achievements_total = user.user_achievements.aggregate(total=Sum('achievement__points', default=0))['total'] or 0
         spent_points = user.shop_orders.filter(
             status__in=(ShopOrderStatus.PENDING, ShopOrderStatus.COMPLETED)
         ).aggregate(total=Sum('price_coins', default=0))['total'] or 0
 
-        total_score = homework_total + adjustments_total
-        earned_points = homework_total + achievements_total + adjustments_total
+        total_score = homework_total + adjustments['score']
+        earned_points = homework_total + achievements_total + adjustments['coins']
         user.total_score = total_score
         user.tasks_accepted_count = accepted_count
 
@@ -196,6 +200,10 @@ class CurrentUserView(APIView):
                 cleaned = raw_val.strip() if isinstance(raw_val, str) else raw_val
                 setattr(user, model_key, cleaned or None)
                 updated_fields.append(model_key)
+
+        if 'isPublicPortfolio' in serializer.validated_data:
+            user.is_public_portfolio = serializer.validated_data['isPublicPortfolio']
+            updated_fields.append('is_public_portfolio')
 
         if 'activeAvatarFrame' in serializer.validated_data:
             raw_frame = serializer.validated_data['activeAvatarFrame']

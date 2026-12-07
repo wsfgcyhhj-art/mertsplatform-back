@@ -165,6 +165,31 @@ def _truncate_feedback(text: str, limit: int = MAX_FEEDBACK_CHARS) -> str:
     return cleaned[: limit - 3].rstrip() + '...'
 
 
+def ai_api_key():
+    return os.getenv('AI_REVIEW_API_KEY', '').strip()
+
+
+def request_ai_completion(*, api_key, system_prompt, user_prompt, max_tokens, timeout=15.0):
+    base_url = (os.getenv('AI_REVIEW_BASE_URL', 'https://api.openai.com/v1') or 'https://api.openai.com/v1').strip().rstrip('/')
+    model = (os.getenv('AI_REVIEW_MODEL', 'gpt-4o-mini') or 'gpt-4o-mini').strip()
+    with httpx.Client(timeout=timeout) as client:
+        return client.post(
+            f'{base_url}/chat/completions',
+            headers={'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json'},
+            json={
+                'model': model,
+                'messages': [{'role': 'system', 'content': system_prompt}, {'role': 'user', 'content': user_prompt}],
+                'temperature': 0.2,
+                'max_tokens': max_tokens,
+            },
+        )
+
+
+def completion_text(response):
+    choices = response.json().get('choices') or []
+    return ((choices[0].get('message') or {}).get('content') or '').strip() if choices else ''
+
+
 def generate_ai_code_review(
     *,
     solution_link: str,
@@ -172,7 +197,7 @@ def generate_ai_code_review(
     task_description: str,
     raise_on_transient: bool = False,
 ) -> str:
-    api_key = os.getenv('AI_REVIEW_API_KEY', '').strip()
+    api_key = ai_api_key()
     if not api_key:
         return (
             'ℹ️ Автоматический AI-разбор не активен (ключ AI_REVIEW_API_KEY не задан). '
@@ -206,39 +231,19 @@ def generate_ai_code_review(
         f"<untrusted_student_code files=\"{len(files)}\">\n{code_blocks[:MAX_TOTAL_CHARS]}\n</untrusted_student_code>"
     )
 
-    base_url = (os.getenv('AI_REVIEW_BASE_URL', 'https://api.openai.com/v1') or 'https://api.openai.com/v1').strip().rstrip('/')
-    model = (os.getenv('AI_REVIEW_MODEL', 'gpt-4o-mini') or 'gpt-4o-mini').strip()
-
     try:
-        with httpx.Client(timeout=15.0) as client:
-            resp = client.post(
-                f'{base_url}/chat/completions',
-                headers={
-                    'Authorization': f'Bearer {api_key}',
-                    'Content-Type': 'application/json',
-                },
-                json={
-                    'model': model,
-                    'messages': [
-                        {'role': 'system', 'content': SYSTEM_PROMPT},
-                        {'role': 'user', 'content': user_prompt},
-                    ],
-                    'temperature': 0.2,
-                    'max_tokens': 350,
-                },
-            )
-            if resp.status_code != 200:
-                logger.warning('AI review API returned HTTP %s', resp.status_code)
-                msg = f'⚠️ Сервис AI-разбора временно недоступен (HTTP {resp.status_code}).'
-                if raise_on_transient and resp.status_code in TRANSIENT_HTTP_STATUSES:
-                    raise AIReviewTransientError(msg)
-                return msg
-            data = resp.json()
-            choices = data.get('choices') or []
-            content = ((choices[0].get('message') or {}).get('content') or '') if choices else ''
-            if not content.strip():
-                return 'ℹ️ AI-модель вернула пустой ответ. Требуется ручная проверка ментором.'
-            return _truncate_feedback(content, MAX_FEEDBACK_CHARS)
+        resp = request_ai_completion(api_key=api_key, system_prompt=SYSTEM_PROMPT,
+                                     user_prompt=user_prompt, max_tokens=350)
+        if resp.status_code != 200:
+            logger.warning('AI review API returned HTTP %s', resp.status_code)
+            msg = f'⚠️ Сервис AI-разбора временно недоступен (HTTP {resp.status_code}).'
+            if raise_on_transient and resp.status_code in TRANSIENT_HTTP_STATUSES:
+                raise AIReviewTransientError(msg)
+            return msg
+        content = completion_text(resp)
+        if not content:
+            return 'ℹ️ AI-модель вернула пустой ответ. Требуется ручная проверка ментором.'
+        return _truncate_feedback(content, MAX_FEEDBACK_CHARS)
     except AIReviewTransientError:
         raise
     except httpx.HTTPError as exc:

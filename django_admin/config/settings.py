@@ -280,6 +280,18 @@ UNFOLD = {
                 ],
             },
             {
+                "title": "Хакатоны",
+                "separator": True,
+                "items": [
+                    {"title": "Хакатоны", "icon": "emoji_events",
+                     "link": reverse_lazy("admin:admin_panel_hackathon_changelist")},
+                    {"title": "Команды", "icon": "groups",
+                     "link": reverse_lazy("admin:admin_panel_hackathonteam_changelist")},
+                    {"title": "Судейство", "icon": "fact_check",
+                     "link": reverse_lazy("admin:admin_panel_hackathonsubmission_changelist")},
+                ],
+            },
+            {
                 "title": "Магазин мерча",
                 "separator": True,
                 "items": [
@@ -387,6 +399,8 @@ REST_FRAMEWORK = {
 SPECTACULAR_SETTINGS = {
     'ENUM_NAME_OVERRIDES': {
         'StatusEnum': 'admin_panel.models.SubmissionStatusChoices',
+        'RoadmapNodeStateEnum': [('COMPLETED', 'COMPLETED'), ('ACTIVE', 'ACTIVE'), ('LOCKED', 'LOCKED')],
+        'HackathonPhaseEnum': 'admin_panel.models.HackathonStatus',
         'ShopOrderStatusEnum': 'admin_panel.models.ShopOrderStatus',
         'ShopItemTypeEnum': 'admin_panel.models.ShopItemTypeChoices',
     },

@@ -602,6 +602,144 @@ paths:
               schema:
                 $ref: '#/components/schemas/CodeMessageError'
           description: ''
+  /api/v1/hackathons:
+    get:
+      operationId: hackathons_list
+      summary: Хакатоны учебной группы
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HackathonList'
+          description: ''
+  /api/v1/hackathons/{hackathon_id}:
+    get:
+      operationId: hackathons_retrieve
+      summary: Кейс, команды и результаты хакатона
+      parameters:
+      - in: path
+        name: hackathon_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HackathonDetail'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HackathonError'
+          description: ''
+  /api/v1/hackathons/{hackathon_id}/register-team:
+    post:
+      operationId: v1_hackathons_register_team_create
+      summary: Зарегистрировать команду хакатона
+      parameters:
+      - in: path
+        name: hackathon_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamRegistrationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TeamRegistrationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TeamRegistrationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Team'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HackathonError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HackathonError'
+          description: ''
+  /api/v1/hackathons/{hackathon_id}/submit:
+    post:
+      operationId: v1_hackathons_submit_create
+      summary: Отправить или обновить решение хакатона
+      parameters:
+      - in: path
+        name: hackathon_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HackathonSubmitRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HackathonSubmitRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HackathonSubmitRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HackathonSubmission'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HackathonError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HackathonError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HackathonError'
+          description: ''
   /api/v1/health:
     get:
       operationId: v1_health_retrieve
@@ -759,6 +897,98 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/lessons/{lesson_id}/complete:
+    post:
+      operationId: v1_lessons_complete_create
+      summary: Отметить открытый урок без обязательных заданий пройденным
+      parameters:
+      - in: path
+        name: lesson_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+  /api/v1/lessons/{lesson_id}/tutor/ask:
+    post:
+      operationId: v1_lessons_tutor_ask_create
+      summary: Задать вопрос о видеоуроке
+      parameters:
+      - in: path
+        name: lesson_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TutorQuestionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TutorQuestionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TutorQuestionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TutorReply'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TutorError'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TutorError'
           description: ''
   /api/v1/me/claim-easter-egg:
     post:
@@ -1088,6 +1318,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/public/portfolio/{login}:
+    get:
+      operationId: v1_public_portfolio_retrieve
+      summary: Публичное портфолио студента
+      parameters:
+      - in: path
+        name: login
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicPortfolio'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+  /api/v1/roadmap:
+    get:
+      operationId: v1_roadmap_retrieve
+      summary: Карта навыков на текущий месяц
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Roadmap'
           description: ''
   /api/v1/shop/balance:
     get:
@@ -1841,6 +2113,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TelegramWebhookResponse'
+          description: ''
+  /api/v1/tutor/quota:
+    get:
+      operationId: v1_tutor_quota_retrieve
+      summary: Остаток вопросов к AI-наставнику
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TutorQuota'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
           description: ''
   /api/v1/users/me:
     get:
@@ -2699,6 +2992,175 @@ components:
       - rank
       - studentsCount
       - totalScore
+    HackathonDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/HackathonPhaseEnum'
+        isParticipating:
+          type: boolean
+        teamStatus:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/TeamStatusEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        caseBrief:
+          type: string
+        teams:
+          type: array
+          items:
+            $ref: '#/components/schemas/Team'
+        podium:
+          type: array
+          items:
+            $ref: '#/components/schemas/Podium'
+        eligibleMembers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Participant'
+        myTeam:
+          allOf:
+          - $ref: '#/components/schemas/Team'
+          nullable: true
+        mySubmission:
+          allOf:
+          - $ref: '#/components/schemas/HackathonSubmission'
+          nullable: true
+        serverTime:
+          type: string
+          format: date-time
+      required:
+      - caseBrief
+      - description
+      - eligibleMembers
+      - endsAt
+      - id
+      - isParticipating
+      - mySubmission
+      - myTeam
+      - podium
+      - serverTime
+      - startsAt
+      - status
+      - teamStatus
+      - teams
+      - title
+    HackathonError:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    HackathonList:
+      type: object
+      properties:
+        hackathons:
+          type: array
+          items:
+            $ref: '#/components/schemas/HackathonListItem'
+      required:
+      - hackathons
+    HackathonListItem:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/HackathonPhaseEnum'
+        isParticipating:
+          type: boolean
+        teamStatus:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/TeamStatusEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - description
+      - endsAt
+      - id
+      - isParticipating
+      - startsAt
+      - status
+      - teamStatus
+      - title
+    HackathonPhaseEnum:
+      enum:
+      - UPCOMING
+      - ACTIVE
+      - JUDGING
+      - FINISHED
+      type: string
+      description: |-
+        * `UPCOMING` - Предстоящий
+        * `ACTIVE` - Идёт
+        * `JUDGING` - На судействе
+        * `FINISHED` - Завершён
+    HackathonSubmission:
+      type: object
+      properties:
+        githubUrl:
+          type: string
+          format: uri
+          maxLength: 500
+        deployUrl:
+          type: string
+          format: uri
+          maxLength: 500
+        pitchNote:
+          type: string
+          default: ''
+          maxLength: 2500
+        submittedAt:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - deployUrl
+      - githubUrl
+      - submittedAt
+    HackathonSubmitRequest:
+      type: object
+      properties:
+        githubUrl:
+          type: string
+          format: uri
+          minLength: 1
+          maxLength: 500
+        deployUrl:
+          type: string
+          format: uri
+          minLength: 1
+          maxLength: 500
+        pitchNote:
+          type: string
+          default: ''
+          maxLength: 2500
+      required:
+      - deployUrl
+      - githubUrl
     HealthCheckResponse:
       type: object
       properties:
@@ -2915,6 +3377,9 @@ components:
           type: string
       required:
       - message
+    NullEnum:
+      enum:
+      - null
     PaginationDefaults:
       type: object
       properties:
@@ -2928,6 +3393,24 @@ components:
       - defaultLimit
       - defaultPage
       - maxLimit
+    Participant:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        avatarUrl:
+          type: string
+          nullable: true
+        activeAvatarFrame:
+          type: string
+          nullable: true
+      required:
+      - activeAvatarFrame
+      - avatarUrl
+      - id
+      - name
     PatchedAdminUserRoleRequest:
       type: object
       properties:
@@ -3020,6 +3503,8 @@ components:
     PatchedUserProfileUpdateRequestRequest:
       type: object
       properties:
+        isPublicPortfolio:
+          type: boolean
         name:
           type: string
           nullable: true
@@ -3040,6 +3525,70 @@ components:
           type: string
           nullable: true
           maxLength: 64
+    Podium:
+      type: object
+      properties:
+        place:
+          type: integer
+        team:
+          $ref: '#/components/schemas/Team'
+        prizeCoins:
+          type: integer
+        mentorScore:
+          type: integer
+      required:
+      - mentorScore
+      - place
+      - prizeCoins
+      - team
+    PortfolioAchievement:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        iconUrl:
+          type: string
+        awardedAt:
+          type: string
+          format: date-time
+      required:
+      - awardedAt
+      - description
+      - iconUrl
+      - id
+      - title
+    PortfolioProject:
+      type: object
+      properties:
+        taskTitle:
+          type: string
+        topic:
+          type: string
+        score:
+          type: integer
+          nullable: true
+        maxScore:
+          type: integer
+          nullable: true
+        solutionLink:
+          type: string
+          format: uri
+          nullable: true
+        reviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - maxScore
+      - reviewedAt
+      - score
+      - solutionLink
+      - taskTitle
+      - topic
     PresetAchievementIcon:
       type: object
       properties:
@@ -3081,6 +3630,51 @@ components:
       - slug
       - title
       - url
+    PublicPortfolio:
+      type: object
+      properties:
+        login:
+          type: string
+        name:
+          type: string
+        groupNumber:
+          type: string
+          nullable: true
+        currentMonth:
+          type: integer
+        avatarUrl:
+          type: string
+          nullable: true
+        bannerUrl:
+          type: string
+          nullable: true
+        activeAvatarFrame:
+          type: string
+          nullable: true
+        streakCount:
+          type: integer
+        totalScore:
+          type: integer
+        achievements:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortfolioAchievement'
+        acceptedProjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortfolioProject'
+      required:
+      - acceptedProjects
+      - achievements
+      - activeAvatarFrame
+      - avatarUrl
+      - bannerUrl
+      - currentMonth
+      - groupNumber
+      - login
+      - name
+      - streakCount
+      - totalScore
     RecentAchiever:
       type: object
       properties:
@@ -3155,6 +3749,94 @@ components:
       required:
       - new_password
       - token
+    Roadmap:
+      type: object
+      properties:
+        month:
+          type: integer
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoadmapBranch'
+      required:
+      - branches
+      - month
+    RoadmapBranch:
+      type: object
+      properties:
+        name:
+          type: string
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoadmapNode'
+      required:
+      - name
+      - nodes
+    RoadmapNode:
+      type: object
+      properties:
+        lessonId:
+          type: string
+        title:
+          type: string
+        badge:
+          type: string
+        order:
+          type: integer
+        status:
+          $ref: '#/components/schemas/RoadmapNodeStateEnum'
+        progress:
+          type: integer
+          maximum: 100
+          minimum: 0
+        canMarkComplete:
+          type: boolean
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoadmapTask'
+      required:
+      - badge
+      - canMarkComplete
+      - lessonId
+      - order
+      - progress
+      - status
+      - tasks
+      - title
+    RoadmapNodeStateEnum:
+      enum:
+      - COMPLETED
+      - ACTIVE
+      - LOCKED
+      type: string
+      description: |-
+        * `COMPLETED` - COMPLETED
+        * `ACTIVE` - ACTIVE
+        * `LOCKED` - LOCKED
+    RoadmapTask:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        topic:
+          type: string
+        isBonus:
+          type: boolean
+        submissionStatus:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/SubmissionStatusEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - id
+      - isBonus
+      - submissionStatus
+      - title
+      - topic
     RoleEnum:
       enum:
       - STUDENT
@@ -3610,6 +4292,18 @@ components:
       required:
       - solutionLink
       - taskId
+    SubmissionStatusEnum:
+      enum:
+      - SENT
+      - IN_REVIEW
+      - REVISION
+      - ACCEPTED
+      type: string
+      description: |-
+        * `SENT` - SENT
+        * `IN_REVIEW` - IN_REVIEW
+        * `REVISION` - REVISION
+        * `ACCEPTED` - ACCEPTED
     SubmissionsListResponse:
       type: object
       properties:
@@ -3936,6 +4630,52 @@ components:
             $ref: '#/components/schemas/Task'
       required:
       - tasks
+    Team:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        captainId:
+          type: string
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/Participant'
+        hasSubmission:
+          type: boolean
+      required:
+      - captainId
+      - hasSubmission
+      - id
+      - members
+      - name
+    TeamRegistrationRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        memberIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+          maxItems: 3
+      required:
+      - memberIds
+      - name
+    TeamStatusEnum:
+      enum:
+      - REGISTERED
+      - SUBMITTED
+      type: string
+      description: |-
+        * `REGISTERED` - REGISTERED
+        * `SUBMITTED` - SUBMITTED
     TelegramConfig:
       type: object
       properties:
@@ -4044,6 +4784,45 @@ components:
       required:
       - accessToken
       - refreshToken
+    TutorError:
+      type: object
+      properties:
+        message:
+          type: string
+        remainingToday:
+          type: integer
+      required:
+      - message
+    TutorQuestionRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        codeSnippet:
+          type: string
+          default: ''
+          maxLength: 4000
+      required:
+      - message
+    TutorQuota:
+      type: object
+      properties:
+        remainingToday:
+          type: integer
+      required:
+      - remainingToday
+    TutorReply:
+      type: object
+      properties:
+        remainingToday:
+          type: integer
+        reply:
+          type: string
+      required:
+      - remainingToday
+      - reply
     UploadLimits:
       type: object
       properties:
@@ -4138,6 +4917,9 @@ components:
           type: string
           nullable: true
           readOnly: true
+        isPublicPortfolio:
+          type: boolean
+          readOnly: true
         currentMonth:
           type: integer
           readOnly: true
@@ -4187,6 +4969,7 @@ components:
       - groupNumber
       - has_subscription
       - id
+      - isPublicPortfolio
       - isTelegramConnected
       - login
       - must_change_password

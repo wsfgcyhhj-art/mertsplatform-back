@@ -58,6 +58,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
     bannerUrl = serializers.CharField(source='banner_url', read_only=True)
     groupNumber = serializers.CharField(source='group_number', read_only=True)
     groupId = serializers.SerializerMethodField()
+    isPublicPortfolio = serializers.BooleanField(source='is_public_portfolio', read_only=True)
     currentMonth = serializers.IntegerField(source='current_month', read_only=True)
     streakCount = serializers.IntegerField(source='streak_count', read_only=True)
     streakFreezes = serializers.IntegerField(source='streak_freezes', read_only=True)
@@ -81,6 +82,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'telegramUsername',
             'groupNumber',
             'groupId',
+            'isPublicPortfolio',
             'currentMonth',
             'avatarUrl',
             'bannerUrl',

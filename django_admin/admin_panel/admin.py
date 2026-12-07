@@ -1,4 +1,7 @@
 from datetime import timedelta, timezone as dt_timezone
+from uuid import NAMESPACE_URL, uuid4, uuid5
+from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, OperationalError, ProgrammingError, models, transaction
@@ -28,6 +31,7 @@ from .achievement_icons import (
     normalize_icon_url,
     resolve_icon_preview_src,
 )
+from admin_panel.services.hackathon_service import HackathonConflict, finalize_hackathon
 from .models import (
     ALLOWED_SUBMISSION_TRANSITIONS,
     User,
@@ -35,6 +39,10 @@ from .models import (
     PasswordResetTicket,
     StudyGroup,
     Lesson,
+    Hackathon,
+    HackathonStatus,
+    HackathonSubmission,
+    HackathonTeam,
     Task,
     Submission,
     ScoreAdjustment,
@@ -689,7 +697,7 @@ class LessonAdmin(GroupSavingAdmin):
     group_lookup = 'group_number'
     form = LessonAdminForm
     list_fullwidth = True
-    list_display = ('title', 'group_badge', 'month', 'order', 'youtube_id_click')
+    list_display = ('title', 'group_badge', 'month', 'order', 'skill_branch', 'force_unlocked', 'youtube_id_click')
     list_filter = (StudyGroupDropdownFilter, 'month')
     list_editable = ('month', 'order')
     search_fields = ('title', 'group_number', 'youtube_id')
@@ -825,21 +833,61 @@ class TaskAdmin(GroupSavingAdmin):
                 super().delete_queryset(request, deletable)
 
 
+def get_owner_score_author():
+    owner = User.objects.filter(pk=settings.PLATFORM_OWNER_USER_ID, role=RoleChoices.ADMIN, is_active=True).first()
+    if owner is not None:
+        return owner
+    # The ledger references platform users, while Django Admin authenticates a separate user model.
+    author, _ = User.objects.get_or_create(
+        pk=str(uuid5(NAMESPACE_URL, 'merts.django-admin.score-ledger')),
+        defaults={
+            'login': f'ledger-{uuid4()}', 'name': 'Начисления Django Admin', 'role': RoleChoices.ADMIN,
+            'is_active': False, 'password_hash': make_password(None),
+        },
+    )
+    return author
+
+
+class ScoreAdjustmentAdminForm(forms.ModelForm):
+    class Meta:
+        model = ScoreAdjustment
+        fields = '__all__'
+
+    def clean(self):
+        cleaned = super().clean()
+        amount = cleaned.get('amount')
+        month = cleaned.get('month')
+        if not self.instance._state.adding and not self.instance.counts_toward_score:
+            if self.has_changed():
+                raise forms.ValidationError('Призовые начисления хакатонов фиксируются при подведении итогов.')
+            return cleaned
+        if amount is not None and (amount == 0 or not -10000 <= amount <= 10000):
+            self.add_error('amount', 'Изменение баллов должно быть от -10000 до 10000 и не равно 0.')
+        if month is not None and not 1 <= month <= 24:
+            self.add_error('month', 'Месяц должен быть от 1 до 24.')
+        return cleaned
+
+
+class BulkBonusForm(forms.Form):
+    amount = forms.IntegerField(label='Баллы', min_value=1, max_value=10000)
+    reason = forms.CharField(label='Причина', max_length=4096)
+    month = forms.IntegerField(label='Месяц', min_value=1, max_value=24)
+    operation = forms.UUIDField(widget=forms.HiddenInput)
+
+
 class ScoreAdjustmentInline(TabularInline):
     model = ScoreAdjustment
+    form = ScoreAdjustmentAdminForm
     fk_name = 'user'
     extra = 0
-    raw_id_fields = ('admin',)
     fields = ('amount', 'reason', 'month', 'admin', 'created_at')
-    readonly_fields = ('created_at',)
+    readonly_fields = ('admin', 'created_at')
     classes = ('collapse',)
     verbose_name = 'Бонус / штраф'
     verbose_name_plural = 'Бонусы и штрафы студента'
 
-    def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        if db_field.name == 'admin':
-            kwargs['queryset'] = User.objects.filter(role=RoleChoices.ADMIN)
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(counts_toward_score=True)
 
 
 class UserAchievementInline(TabularInline):
@@ -857,6 +905,9 @@ class UserAdminForm(forms.ModelForm):
     new_password = forms.CharField(
         label='Новый пароль',
         required=False,
+        min_length=8,
+        max_length=1024,
+        strip=False,
         widget=forms.PasswordInput(render_value=False),
         help_text='Оставьте пустым, чтобы не менять пароль. Пароль автоматически хешируется.',
     )
@@ -887,7 +938,7 @@ class UserAdminForm(forms.ModelForm):
     def clean_new_password(self):
         pwd = self.cleaned_data.get('new_password') or ''
         if pwd:
-            validate_password(pwd)
+            validate_password(pwd, user=self.instance)
         return pwd
 
     def clean_telegram_chat_id(self):
@@ -960,11 +1011,12 @@ class UserAdmin(GroupSavingAdmin):
     list_editable = ('name', 'current_month')
     raw_id_fields = ('mentor',)
     ordering = ('-created_at',)
-    readonly_fields = ('id', 'telegram_auth_code', 'created_at', 'updated_at')
+    readonly_fields = ('id', 'telegram_auth_code', 'created_at', 'updated_at', 'total_score', 'available_coins')
     inlines = [ScoreAdjustmentInline, UserAchievementInline]
     actions = [
         'test_telegram_connection',
         'recalculate_student_scores',
+        'award_bulk_bonus',
         'reevaluate_achievements',
         'send_custom_telegram_message',
     ]
@@ -1007,6 +1059,59 @@ class UserAdmin(GroupSavingAdmin):
         if change and obj.pk and (password_changed or not obj.is_active or role_changed):
             Session.objects.filter(user_id=obj.pk).delete()
             PasswordResetTicket.objects.filter(user_id=obj.pk).delete()
+
+    def save_formset(self, request, form, formset, change):
+        if formset.model is not ScoreAdjustment:
+            return super().save_formset(request, form, formset, change)
+        adjustments = formset.save(commit=False)
+        for adjustment in formset.deleted_objects:
+            adjustment.delete()
+        author = get_owner_score_author() if formset.new_objects else None
+        for adjustment in adjustments:
+            if adjustment._state.adding:
+                adjustment.admin = author
+            adjustment.save()
+        formset.save_m2m()
+
+    @admin.display(description='Баллы рейтинга')
+    def total_score(self, obj):
+        return obj.calculate_total_score() if obj and not obj._state.adding else '—'
+
+    @admin.display(description='Доступные монеты')
+    def available_coins(self, obj):
+        from admin_panel.services.shop_service import shop_balance
+
+        return shop_balance(obj)['availableCoins'] if obj and not obj._state.adding else '—'
+
+    @admin.action(description='Начислить бонусные баллы выбранным студентам', permissions=['change'])
+    def award_bulk_bonus(self, request, queryset):
+        if not is_admin_owner(request.user):
+            raise PermissionDenied
+        students = queryset.filter(role=RoleChoices.STUDENT)
+        form = BulkBonusForm(request.POST if 'apply' in request.POST else None, initial={'operation': uuid4()})
+        if form.is_valid():
+            data = form.cleaned_data
+            created = 0
+            with transaction.atomic():
+                author = get_owner_score_author()
+                for student in students.order_by('pk'):
+                    _, added = ScoreAdjustment.objects.get_or_create(
+                        idempotency_key=str(uuid5(data['operation'], student.pk)),
+                        defaults={'user': student, 'admin': author, 'amount': data['amount'],
+                                  'reason': data['reason'], 'month': data['month']},
+                    )
+                    if added:
+                        self.log_change(request, student, f'Начислен массовый бонус: {data["amount"]}.')
+                        created += 1
+            self.message_user(request, f'Бонус начислен студентам: {created}.', messages.SUCCESS)
+            return None
+        return render(request, 'admin/admin_panel/bulk_bonus.html', {
+            **self.admin_site.each_context(request),
+            'title': 'Начисление бонусных баллов',
+            'queryset': students,
+            'form': form,
+            'action_checkbox_name': admin.helpers.ACTION_CHECKBOX_NAME,
+        })
 
     @admin.display(description='Telegram')
     def telegram_status_badge(self, obj):
@@ -1065,7 +1170,7 @@ class UserAdmin(GroupSavingAdmin):
                 else:
                     accepted = latest_accepted(Submission.objects.filter(user_id=student.pk, task__month=month))
                     sub_score = accepted.aggregate(s=Sum('score'))['s'] or 0
-                    adj_score = ScoreAdjustment.objects.filter(user_id=student.pk, month=month).aggregate(s=Sum('amount'))['s'] or 0
+                    adj_score = ScoreAdjustment.objects.filter(user_id=student.pk, month=month, counts_toward_score=True).aggregate(s=Sum('amount'))['s'] or 0
                     month_score = sub_score + adj_score
                     tasks_cnt = accepted.count()
                     final_rank = len(month_map) + 1
@@ -1135,17 +1240,22 @@ class UserAdmin(GroupSavingAdmin):
 
     fieldsets = (
         ('Основная информация', {
-            'fields': ('login', 'name', 'role', 'is_active', 'new_password'),
+            'fields': ('login', 'name', 'role', 'is_active'),
+        }),
+        ('Доступ и пароль', {
+            'fields': ('new_password',),
+            'description': 'Смена пароля отзывает активные сессии и ссылки восстановления.',
         }),
         ('Telegram и бот', {
             'fields': ('telegram_chat_id', 'telegram', 'telegram_username', 'telegram_auth_code'),
             'description': 'Настройки для бота Telegraf. Числовой Chat ID используется для роутинга карточек сдачи ДЗ менторам и отправки уведомлений.',
         }),
         ('Обучение и менторство', {
-            'fields': ('mentor', 'group_selector', 'current_month', 'streak_count', 'streak_freezes', 'deadline_boosters', 'last_active_date'),
+            'fields': ('mentor', 'group_selector', 'current_month', 'total_score', 'available_coins', 'streak_count', 'streak_freezes',
+                       'deadline_boosters', 'last_active_date'),
         }),
         ('Оформление профиля', {
-            'fields': ('avatar_url', 'banner_url', 'active_avatar_frame', 'unlocked_avatar_frames'),
+            'fields': ('avatar_url', 'banner_url', 'active_avatar_frame', 'unlocked_avatar_frames', 'is_public_portfolio'),
             'classes': ('collapse',),
         }),
         ('Системная информация', {
@@ -1155,22 +1265,6 @@ class UserAdmin(GroupSavingAdmin):
     )
 
 
-class ScoreAdjustmentAdminForm(forms.ModelForm):
-    class Meta:
-        model = ScoreAdjustment
-        fields = '__all__'
-
-    def clean(self):
-        cleaned = super().clean()
-        amount = cleaned.get('amount')
-        month = cleaned.get('month')
-        if amount is not None and (amount == 0 or not -10000 <= amount <= 10000):
-            self.add_error('amount', 'Изменение баллов должно быть от -10000 до 10000 и не равно 0.')
-        if month is not None and not 1 <= month <= 24:
-            self.add_error('month', 'Месяц должен быть от 1 до 24.')
-        return cleaned
-
-
 @admin.register(ScoreAdjustment)
 class ScoreAdjustmentAdmin(ModelAdmin):
     form = ScoreAdjustmentAdminForm
@@ -1178,11 +1272,168 @@ class ScoreAdjustmentAdmin(ModelAdmin):
     group_lookup = 'user__group_number'
     list_fullwidth = True
     list_select_related = ('user', 'admin')
-    list_display = ('user', 'amount', 'reason', 'month', 'admin', 'created_at')
+    list_display = ('user', 'amount', 'counts_toward_score', 'reason', 'month', 'admin', 'created_at')
     list_editable = ('amount', 'reason', 'month')
-    list_filter = ('month', StudyGroupDropdownFilter)
+    list_filter = ('month', 'counts_toward_score', StudyGroupDropdownFilter)
     search_fields = ('user__login', 'user__name', 'reason', 'user__group_number')
     ordering = ('-created_at',)
+
+
+    def get_changelist_form(self, request, **kwargs):
+        return super().get_changelist_form(request, form=ScoreAdjustmentAdminForm, **kwargs)
+
+    def has_change_permission(self, request, obj=None):
+        return (obj is None or obj.counts_toward_score) and super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return (obj is None or obj.counts_toward_score) and super().has_delete_permission(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        super().delete_queryset(request, queryset.filter(counts_toward_score=True))
+
+
+class HackathonAdminForm(forms.ModelForm):
+    class Meta:
+        model = Hackathon
+        fields = '__all__'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['status'].choices = [(key, label) for key, label in HackathonStatus.choices
+                                         if key != HackathonStatus.FINISHED]
+
+    def clean_allowed_groups(self):
+        value = self.cleaned_data['allowed_groups']
+        return [] if value is None else value
+
+
+@admin.register(Hackathon)
+class HackathonAdmin(ModelAdmin):
+    form = HackathonAdminForm
+    list_display = ('title', 'status_now', 'starts_at', 'ends_at', 'results_link')
+    list_filter = ('status',)
+    search_fields = ('title',)
+    actions = ('finalize_events',)
+
+    @admin.display(description='Статус')
+    def status_now(self, obj):
+        return HackathonStatus(obj.status_at(timezone.now())).label
+
+    @admin.display(description='Судейство')
+    def results_link(self, obj):
+        url = reverse('admin:admin_panel_hackathonsubmission_changelist')
+        return format_html('<a href="{}?team__hackathon__id__exact={}">Оценить работы</a>', url, obj.pk)
+
+    def has_change_permission(self, request, obj=None):
+        return (obj is None or obj.status != HackathonStatus.FINISHED) and super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @transaction.atomic
+    def save_model(self, request, obj, form, change):
+        if change and Hackathon.objects.select_for_update().get(pk=obj.pk).status == HackathonStatus.FINISHED:
+            self.message_user(request, 'Итоги уже подведены. Изменения не сохранены.', messages.WARNING)
+            return
+        super().save_model(request, obj, form, change)
+
+    def has_finalize_permission(self, request):
+        return is_admin_owner(request.user)
+
+    @admin.action(description='Подвести итоги, определить ТОП-3 и начислить призовые монеты', permissions=['finalize'])
+    def finalize_events(self, request, queryset):
+        if not self.has_finalize_permission(request):
+            raise PermissionDenied
+        author = get_owner_score_author()
+        for event in queryset:
+            try:
+                finished = finalize_hackathon(event.pk, author)
+            except HackathonConflict as exc:
+                self.message_user(request, f'{event.title}. {exc.detail}', messages.ERROR)
+            else:
+                if finished:
+                    self.log_change(request, event, 'Подведены итоги хакатона и начислены призы.')
+                message = 'Итоги подведены, призы начислены.' if finished else 'Итоги уже подведены.'
+                self.message_user(request, f'{event.title}. {message}', messages.SUCCESS)
+
+
+@admin.register(HackathonTeam)
+class HackathonTeamAdmin(ModelAdmin):
+    list_display = ('name', 'hackathon', 'captain', 'member_names')
+    list_select_related = ('hackathon', 'captain')
+    list_filter = ('hackathon',)
+    search_fields = ('name', 'captain__login')
+    fields = ('name', 'hackathon', 'captain', 'member_names')
+    readonly_fields = fields
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related('members')
+
+    @admin.display(description='Участники')
+    def member_names(self, obj):
+        return ', '.join(user.name or user.login for user in obj.members.all())
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class HackathonScoreForm(forms.ModelForm):
+    class Meta:
+        model = HackathonSubmission
+        fields = ('mentor_score', 'mentor_comment')
+        widgets = {'mentor_comment': forms.Textarea(attrs={'rows': 2})}
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.has_changed():
+            event = self.instance.team.hackathon
+            if event.status_at(timezone.now()) != HackathonStatus.JUDGING:
+                raise forms.ValidationError('Оценку можно изменить во время судейства.')
+        return cleaned
+
+
+@admin.register(HackathonSubmission)
+class HackathonSubmissionAdmin(ModelAdmin):
+    form = HackathonScoreForm
+    list_display = ('team', 'github_link', 'deploy_link', 'mentor_score', 'mentor_comment', 'place', 'submitted_at')
+    list_editable = ('mentor_score', 'mentor_comment')
+    list_select_related = ('team__hackathon',)
+    list_filter = ('team__hackathon',)
+    search_fields = ('team__name', 'github_url', 'deploy_url')
+    fields = ('team', 'github_link', 'deploy_link', 'pitch_note', 'mentor_score', 'mentor_comment', 'place', 'submitted_at')
+    readonly_fields = ('team', 'github_link', 'deploy_link', 'pitch_note', 'place', 'submitted_at')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return (obj is None or obj.team.hackathon.status_at(timezone.now()) == HackathonStatus.JUDGING
+                ) and super().has_change_permission(request, obj)
+
+    def get_changelist_form(self, request, **kwargs):
+        return super().get_changelist_form(request, form=HackathonScoreForm, **kwargs)
+
+    @admin.display(description='GitHub')
+    def github_link(self, obj):
+        return format_html('<a href="{}" target="_blank" rel="noreferrer">GitHub</a>', obj.github_url)
+
+    @admin.display(description='Живой проект')
+    def deploy_link(self, obj):
+        return format_html('<a href="{}" target="_blank" rel="noreferrer">Деплой</a>', obj.deploy_url)
+
+    @transaction.atomic
+    def save_model(self, request, obj, form, change):
+        event = Hackathon.objects.select_for_update().get(pk=obj.team.hackathon_id)
+        if event.status_at(timezone.now()) != HackathonStatus.JUDGING:
+            self.message_user(request, 'Оценку можно изменить во время судейства.', messages.WARNING)
+            return
+        obj.save(update_fields=['mentor_score', 'mentor_comment'])
 
 
 class PresetIconGalleryWidget(forms.Widget):

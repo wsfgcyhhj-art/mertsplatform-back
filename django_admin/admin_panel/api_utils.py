@@ -1,5 +1,5 @@
 import re
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 from django.core.exceptions import ValidationError
 from rest_framework.exceptions import ParseError
 from rest_framework.parsers import JSONParser
@@ -27,6 +27,19 @@ def validate_safe_url(value: str, *, allow_media_path: bool = True, max_length: 
     if parsed.scheme not in ('http', 'https') or not parsed.netloc:
         raise ValidationError('Укажите корректный HTTP(S) URL.')
     return cleaned
+
+
+def safe_public_url(value, *, media=False):
+    try:
+        url = validate_safe_url(value, allow_media_path=media)
+        parsed = urlsplit(url)
+    except (ValidationError, ValueError):
+        return None
+    if not url or parsed.username is not None:
+        return None
+    if media:
+        return url
+    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, '', ''))
 
 
 def to_camel_case(name: str) -> str:

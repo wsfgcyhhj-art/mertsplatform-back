@@ -1,7 +1,8 @@
 import uuid
 from django.db import models, transaction
 from django.utils import timezone
-from django.core.validators import RegexValidator
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 
 chat_id_validator = RegexValidator(
     regex=r'^-?\d+$',
@@ -114,6 +115,7 @@ class User(AtomicModel):
         verbose_name='Учебная группа',
     )
     current_month = models.IntegerField('Текущий месяц', default=1)
+    is_public_portfolio = models.BooleanField('Публичное портфолио', default=True, db_default=True)
     avatar_url = models.TextField('URL аватара', blank=True, null=True)
     banner_url = models.TextField('URL баннера', blank=True, null=True)
     streak_count = models.IntegerField('Стрик (дней)', default=0)
@@ -188,7 +190,7 @@ class User(AtomicModel):
         from django.db.models import Sum
         from admin_panel.services.score_service import latest_accepted
         sub_score = latest_accepted(self.submissions.all()).aggregate(s=Sum('score'))['s'] or 0
-        adj_score = self.score_adjustments.aggregate(s=Sum('amount'))['s'] or 0
+        adj_score = self.score_adjustments.filter(counts_toward_score=True).aggregate(s=Sum('amount'))['s'] or 0
         return sub_score + adj_score
 
     def accepted_tasks_count(self) -> int:
@@ -292,6 +294,10 @@ class StudyGroup(models.Model):
 class Lesson(AtomicModel):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
     title = models.CharField('Название урока', max_length=255)
+    lesson_summary = models.TextField('Конспект и ключевые тезисы урока', blank=True, default='', db_default='')
+    skill_branch = models.CharField('Ветка навыков', max_length=128, default='Основной трек', db_default='Основной трек')
+    skill_badge = models.CharField('Значок навыка', max_length=64, blank=True, default='', db_default='')
+    force_unlocked = models.BooleanField('Принудительно открыть узел', default=False, db_default=False)
     video_link = models.CharField('Ссылка на видео', max_length=500)
     youtube_id = models.CharField('YouTube ID', max_length=128, blank=True)
     group_number = models.CharField('Номер группы', max_length=64, default='1')
@@ -313,6 +319,26 @@ class Lesson(AtomicModel):
 
     def __str__(self):
         return f"[Группа {self.group_number} | Месяц {self.month} | #{self.order}] {self.title}"
+
+
+class LessonCompletion(models.Model):
+    user = models.ForeignKey(User, models.CASCADE)
+    lesson = models.ForeignKey(Lesson, models.CASCADE)
+
+    class Meta:
+        managed = False
+        db_table = 'LessonCompletion'
+        constraints = [models.UniqueConstraint(fields=('user', 'lesson'), name='lesson_completion_unique')]
+
+
+class TutorDailyQuota(models.Model):
+    user = models.OneToOneField(User, models.CASCADE, primary_key=True)
+    day = models.DateField()
+    used = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        managed = False
+        db_table = 'TutorDailyQuota'
 
 
 class Task(AtomicModel):
@@ -435,12 +461,107 @@ class Submission(AtomicModel):
         return f"{self.user} — {self.task} (v{self.version}, {self.status})"
 
 
+class HackathonStatus(models.TextChoices):
+    UPCOMING = 'UPCOMING', 'Предстоящий'
+    ACTIVE = 'ACTIVE', 'Идёт'
+    JUDGING = 'JUDGING', 'На судействе'
+    FINISHED = 'FINISHED', 'Завершён'
+
+
+class Hackathon(AtomicModel):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    title = models.CharField('Название', max_length=255)
+    description = models.TextField('Описание', blank=True)
+    case_brief = models.TextField('ТЗ кейса')
+    allowed_groups = models.JSONField('Группы', default=list, blank=True,
+                                      help_text='JSON-массив названий групп. Пустой массив открывает хакатон всем.')
+    starts_at = models.DateTimeField('Начало')
+    ends_at = models.DateTimeField('Дедлайн')
+    prize_1_coins = models.PositiveIntegerField('Монеты за 1 место', default=0)
+    prize_2_coins = models.PositiveIntegerField('Монеты за 2 место', default=0)
+    prize_3_coins = models.PositiveIntegerField('Монеты за 3 место', default=0)
+    status = models.CharField('Статус', max_length=16, choices=HackathonStatus.choices, default=HackathonStatus.UPCOMING)
+
+    class Meta:
+        managed = False
+        db_table = 'Hackathon'
+        ordering = ['-starts_at', 'id']
+        verbose_name = 'Хакатон'
+        verbose_name_plural = 'Хакатоны'
+        constraints = [models.CheckConstraint(condition=models.Q(ends_at__gt=models.F('starts_at')), name='hackathon_valid_period')]
+
+    def clean(self):
+        super().clean()
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValidationError({'ends_at': 'Дедлайн должен быть позже начала.'})
+        if not isinstance(self.allowed_groups, list) or any(
+            not isinstance(group, str) or not group.strip() or len(group) > 64 for group in self.allowed_groups
+        ):
+            raise ValidationError({'allowed_groups': 'Укажите JSON-массив названий групп, например ["js-01"].'})
+
+    def status_at(self, now):
+        if self.status == HackathonStatus.FINISHED:
+            return HackathonStatus.FINISHED
+        if self.status == HackathonStatus.JUDGING or now >= self.ends_at:
+            return HackathonStatus.JUDGING
+        return HackathonStatus.UPCOMING if now < self.starts_at else HackathonStatus.ACTIVE
+
+    def __str__(self):
+        return self.title
+
+
+class HackathonTeam(AtomicModel):
+    id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
+    hackathon = models.ForeignKey(Hackathon, models.PROTECT, related_name='teams', verbose_name='Хакатон')
+    name = models.CharField('Название команды', max_length=100)
+    captain = models.ForeignKey(User, models.PROTECT, related_name='captained_hackathon_teams', verbose_name='Капитан')
+    members = models.ManyToManyField(User, related_name='hackathon_teams', verbose_name='Участники')
+
+    class Meta:
+        managed = False
+        db_table = 'HackathonTeam'
+        ordering = ['name', 'id']
+        verbose_name = 'Команда хакатона'
+        verbose_name_plural = 'Команды хакатонов'
+
+    def __str__(self):
+        return self.name
+
+
+class HackathonSubmission(AtomicModel):
+    team = models.OneToOneField(HackathonTeam, models.PROTECT, related_name='solution', verbose_name='Команда')
+    github_url = models.URLField('GitHub', max_length=500)
+    deploy_url = models.URLField('Деплой', max_length=500)
+    pitch_note = models.TextField('Описание решения', blank=True)
+    mentor_score = models.PositiveSmallIntegerField('Оценка', null=True, blank=True, validators=[MaxValueValidator(100)])
+    mentor_comment = models.TextField('Комментарий ментора', blank=True)
+    place = models.PositiveSmallIntegerField('Место', null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(3)])
+    submitted_at = models.DateTimeField('Время отправки решения', default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'HackathonSubmission'
+        ordering = ['submitted_at', 'id']
+        verbose_name = 'Работа хакатона'
+        verbose_name_plural = 'Работы хакатонов'
+        constraints = [
+            models.CheckConstraint(condition=models.Q(mentor_score__isnull=True) | models.Q(mentor_score__range=(0, 100)),
+                                   name='hackathon_mentor_score_range'),
+            models.CheckConstraint(condition=models.Q(place__isnull=True) | models.Q(place__range=(1, 3)),
+                                   name='hackathon_place_range'),
+        ]
+
+    def __str__(self):
+        return str(self.team)
+
+
 class ScoreAdjustment(AtomicModel):
     idempotency_key = models.CharField(max_length=128, unique=True, null=True, blank=True)
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
     user = models.ForeignKey(User, models.PROTECT, db_column='user_id', related_name='score_adjustments', verbose_name='Студент')
     admin = models.ForeignKey(User, models.PROTECT, db_column='admin_id', related_name='given_adjustments', verbose_name='Администратор')
     amount = models.IntegerField('Изменение баллов (+/-)')
+    counts_toward_score = models.BooleanField('Учитывается в рейтинге', default=True, db_default=True, editable=False)
     reason = models.TextField('Причина')
     month = models.IntegerField('Месяц', default=1)
     created_at = models.DateTimeField('Дата начисления', default=timezone.now)
@@ -454,7 +575,8 @@ class ScoreAdjustment(AtomicModel):
 
     def __str__(self):
         sign = '+' if self.amount >= 0 else ''
-        return f"{self.user}: {sign}{self.amount} баллов ({self.reason})"
+        unit = "баллов" if self.counts_toward_score else "монет"
+        return f"{self.user}: {sign}{self.amount} {unit} ({self.reason})"
 
 
 class Achievement(models.Model):
