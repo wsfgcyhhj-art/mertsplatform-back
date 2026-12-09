@@ -1,4 +1,5 @@
 import secrets
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -7,6 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from admin_panel.api_utils import bounded_limit, validate_safe_url
 from admin_panel.models import (
     AttendanceRecord,
     AttendanceStatus,
@@ -16,8 +18,15 @@ from admin_panel.models import (
     StudyGroup,
 )
 from admin_panel.serializers import ErrorResponseSerializer, MessageResponseSerializer
-from admin_panel.services.geekcoin_service import GeekCoinError, transfer_geekcoins
-from admin_panel.services.rbac_service import can_edit_curriculum, is_staff_user, managed_group_ids
+from admin_panel.services.geekcoin_service import ALLOWED_NOMINALS, GeekCoinError, transfer_geekcoins
+from admin_panel.services.group_service import normalize_group_number
+from admin_panel.services.rbac_service import (
+    can_access_student,
+    can_edit_curriculum,
+    filter_student_scoped_qs,
+    is_active_staff,
+    managed_group_ids,
+)
 
 
 class ScheduleSessionSerializer(serializers.ModelSerializer):
@@ -39,6 +48,14 @@ class ScheduleSessionSerializer(serializers.ModelSerializer):
             'qrToken', 'qrExpiresAt', 'created_at',
         )
         read_only_fields = ('id', 'qrToken', 'created_at')
+
+    def validate_streamUrl(self, value):
+        if not value or not value.strip():
+            return ''
+        try:
+            return validate_safe_url(value, allow_media_path=False, max_length=500)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.message)
 
 
 class ScheduleListResponseSerializer(serializers.Serializer):
@@ -77,11 +94,24 @@ class HelpRequestSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ('id', 'studentId', 'status', 'geekcoinTxId', 'createdAt', 'resolvedAt')
 
+    def validate_rewardAmount(self, value):
+        raw = self.initial_data.get('rewardAmount') if isinstance(self.initial_data, dict) else value
+        if isinstance(raw, (bool, float)) or value not in ALLOWED_NOMINALS:
+            raise serializers.ValidationError(f'Допустимые номиналы: {", ".join(map(str, ALLOWED_NOMINALS))}.')
+        return value
+
 
 class HelpRequestResolveSerializer(serializers.Serializer):
     payGeekCoins = serializers.BooleanField(required=False, default=True)
-    amount = serializers.IntegerField(required=False)
+    amount = serializers.IntegerField(required=False, min_value=1)
     idempotencyKey = serializers.CharField(required=False, allow_blank=True, max_length=128)
+
+    def validate(self, attrs):
+        raw = self.initial_data if isinstance(self.initial_data, dict) else {}
+        if 'amount' in raw and raw.get('amount') is not None:
+            if isinstance(raw.get('amount'), (bool, float)):
+                raise serializers.ValidationError({'amount': 'Сумма должна быть целым положительным числом.'})
+        return attrs
 
 
 class ScheduleListView(APIView):
@@ -95,9 +125,12 @@ class ScheduleListView(APIView):
         responses={200: ScheduleListResponseSerializer},
     )
     def get(self, request):
+        limit, err = bounded_limit(request, default=100)
+        if err:
+            return Response({'message': err}, status=400)
         qs = ScheduleSession.objects.all()
         req_group = request.query_params.get('groupId')
-        if is_staff_user(request.user):
+        if is_active_staff(request.user):
             gids = managed_group_ids(request.user)
             if gids is not None:
                 qs = qs.filter(group_id__in=gids)
@@ -108,7 +141,7 @@ class ScheduleListView(APIView):
                 qs = qs.filter(group_id=request.user.study_group_id)
             else:
                 qs = qs.none()
-        sessions = list(qs.order_by('starts_at')[:100])
+        sessions = list(qs.order_by('starts_at')[:limit])
         now = timezone.now()
         nxt = next((s for s in sessions if s.starts_at >= now), None)
         return Response({
@@ -187,12 +220,14 @@ class ScheduleQrCheckinView(APIView):
         ser = ScheduleQrCheckinSerializer(data=request.data)
         if not ser.is_valid():
             return Response({'message': ser.errors}, status=400)
-        session = ScheduleSession.objects.filter(qr_token=ser.validated_data['qrToken'].strip()).first()
+        session = ScheduleSession.objects.select_related('group').filter(qr_token=ser.validated_data['qrToken'].strip()).first()
         if not session:
             return Response({'message': 'QR-код занятия не найден'}, status=404)
         if session.qr_expires_at and session.qr_expires_at < timezone.now():
             return Response({'message': 'Срок действия QR-кода истёк'}, status=400)
-        if request.user.study_group_id and request.user.study_group_id != session.group_id:
+        user_g = normalize_group_number(request.user.group_number)
+        sess_g = normalize_group_number(session.group.name if session.group_id else '')
+        if request.user.study_group_id != session.group_id and (not user_g or not sess_g or user_g != sess_g):
             return Response({'message': 'Занятие относится к другой группе'}, status=403)
         att_status = AttendanceStatus.ONLINE if session.lesson_type == 'ONLINE' else AttendanceStatus.OFFLINE
         AttendanceRecord.objects.update_or_create(
@@ -222,12 +257,14 @@ class HelpRequestListView(APIView):
 
     @extend_schema(operation_id='help_requests_list', summary='Список запросов помощи менторам', responses={200: HelpRequestSerializer(many=True)})
     def get(self, request):
-        if is_staff_user(request.user):
-            gids = managed_group_ids(request.user)
-            qs = HelpRequest.objects.all() if gids is None else HelpRequest.objects.filter(group_id__in=gids)
+        limit, err = bounded_limit(request, default=100)
+        if err:
+            return Response({'message': err}, status=400)
+        if is_active_staff(request.user):
+            qs = filter_student_scoped_qs(HelpRequest.objects.all(), request.user, user_prefix='student')
         else:
             qs = HelpRequest.objects.filter(student=request.user)
-        return Response(HelpRequestSerializer(qs[:100], many=True).data)
+        return Response(HelpRequestSerializer(qs[:limit], many=True).data)
 
     @extend_schema(operation_id='help_requests_create', summary='Создать запрос помощи ментору', request=HelpRequestSerializer, responses={201: HelpRequestSerializer, 400: ErrorResponseSerializer})
     @transaction.atomic
@@ -236,9 +273,10 @@ class HelpRequestListView(APIView):
         if not ser.is_valid():
             return Response({'message': ser.errors}, status=400)
         d = ser.validated_data
+        target_group_id = d.get('group_id') if is_active_staff(request.user) else request.user.study_group_id
         obj = HelpRequest.objects.create(
             student=request.user,
-            group_id=d.get('group_id') or request.user.study_group_id,
+            group_id=target_group_id or request.user.study_group_id,
             task_id=d.get('task_id'),
             lesson_id=d.get('lesson_id'),
             title=d['title'],
@@ -255,11 +293,14 @@ class HelpRequestClaimView(APIView):
     @extend_schema(operation_id='help_request_claim', summary='Взять запрос помощи в работу (ментор)', request=None, responses={200: HelpRequestSerializer, 403: ErrorResponseSerializer, 404: ErrorResponseSerializer, 409: ErrorResponseSerializer})
     @transaction.atomic
     def post(self, request, id: str):
-        if not is_staff_user(request.user):
+        if not is_active_staff(request.user):
             return Response({'message': 'Staff privileges required'}, status=403)
-        hr = HelpRequest.objects.select_for_update().filter(pk=id).first()
+        hr = HelpRequest.objects.select_for_update().select_related('student').filter(pk=id).first()
         if not hr:
             return Response({'message': 'Not found'}, status=404)
+        gids = managed_group_ids(request.user)
+        if gids is not None and hr.group_id not in gids and not can_access_student(request.user, hr.student):
+            return Response({'message': 'Forbidden'}, status=403)
         if hr.status != HelpRequestStatus.OPEN:
             return Response({'message': 'Help request already claimed or closed'}, status=409)
         hr.mentor = request.user
@@ -276,10 +317,12 @@ class HelpRequestResolveView(APIView):
     @extend_schema(operation_id='help_request_resolve', summary='Закрыть запрос помощи с переводом Гиккоинов ментору', request=HelpRequestResolveSerializer, responses={200: HelpRequestSerializer, 400: ErrorResponseSerializer, 403: ErrorResponseSerializer, 404: ErrorResponseSerializer})
     @transaction.atomic
     def post(self, request, id: str):
-        hr = HelpRequest.objects.select_for_update().filter(pk=id).first()
+        hr = HelpRequest.objects.select_for_update().select_related('student').filter(pk=id).first()
         if not hr:
             return Response({'message': 'Not found'}, status=404)
-        if hr.student_id != request.user.pk and not is_staff_user(request.user):
+        if hr.student_id != request.user.pk and (
+            not is_active_staff(request.user) or not can_access_student(request.user, hr.student)
+        ):
             return Response({'message': 'Forbidden'}, status=403)
         ser = HelpRequestResolveSerializer(data=request.data or {})
         if not ser.is_valid():
@@ -290,7 +333,7 @@ class HelpRequestResolveView(APIView):
                 transfer_geekcoins(
                     request.user,
                     help_request_id=hr.id,
-                    amount=d.get('amount') or hr.reward_amount,
+                    amount=d['amount'] if d.get('amount') is not None else hr.reward_amount,
                     idempotency_key=d.get('idempotencyKey') or None,
                     comment=f'Помощь: {hr.title}',
                 )

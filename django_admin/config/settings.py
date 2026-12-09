@@ -398,7 +398,7 @@ REST_FRAMEWORK = {
         'rest_framework.filters.SearchFilter',
         'rest_framework.filters.OrderingFilter',
     ),
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'DEFAULT_PAGINATION_CLASS': 'admin_panel.api_utils.BoundedPageNumberPagination',
     'PAGE_SIZE': 50,
 }
 
@@ -495,5 +495,9 @@ TELEGRAM_OUTBOX_EAGER = (
 )
 AUTH_RATE_LIMIT = int(os.getenv('AUTH_RATE_LIMIT', '10'))
 AUTH_REFRESH_RATE_LIMIT = int(os.getenv('AUTH_REFRESH_RATE_LIMIT', '60'))
+AI_ASSISTANT_RATE_LIMIT = int(os.getenv('AI_ASSISTANT_RATE_LIMIT', '10'))
+AI_ASSISTANT_IP_RATE_LIMIT = int(os.getenv('AI_ASSISTANT_IP_RATE_LIMIT', '20'))
+AI_ASSISTANT_DAILY_LIMIT = int(os.getenv('AI_ASSISTANT_DAILY_LIMIT', '30'))
+AI_TUTOR_RATE_LIMIT = int(os.getenv('AI_TUTOR_RATE_LIMIT', '25'))
 _default_proxy_hops = '0' if TESTING else ('1' if os.getenv('TRUST_HTTPS_PROXY', '1') == '1' else '0')
 AUTH_TRUSTED_PROXY_HOPS = max(0, int(os.getenv('AUTH_TRUSTED_PROXY_HOPS', _default_proxy_hops)))

@@ -53,6 +53,8 @@ def place_order(user, product_id, comment, request_key=None, expected_price=None
             return previous, shop_balance(user), False
 
     product = visible_shop_products(user).select_for_update().get(pk=product_id)
+    if product.price_coins < 0:
+        raise ShopConflict('Некорректная цена товара.')
     if expected_price is not None and expected_price != product.price_coins:
         raise ShopConflict('Цена изменилась. Обновите каталог перед покупкой.')
     if product.stock <= 0:

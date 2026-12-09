@@ -16,7 +16,7 @@ from admin_panel.models import (
     User,
 )
 from admin_panel.serializers import ErrorResponseSerializer, MessageResponseSerializer
-from admin_panel.services.rbac_service import get_active_role, is_staff_user, managed_group_names
+from admin_panel.services.rbac_service import can_access_student, get_active_role, is_active_staff
 from admin_panel.services.tabel_service import compute_student_tabel, ensure_default_discount_regulations
 
 
@@ -55,12 +55,12 @@ class ControlWorkSetSerializer(serializers.Serializer):
 
 
 class DiscountRegulationSerializer(serializers.ModelSerializer):
-    amountSom = serializers.IntegerField(source='amount_som')
-    minHwPoint = serializers.IntegerField(source='min_hw_point')
-    maxHwPoint = serializers.IntegerField(source='max_hw_point')
-    minTestPoint = serializers.IntegerField(source='min_test_point')
-    maxTestPoint = serializers.IntegerField(source='max_test_point')
-    minAttendanceCount = serializers.IntegerField(source='min_attendance_count')
+    amountSom = serializers.IntegerField(source='amount_som', min_value=0)
+    minHwPoint = serializers.IntegerField(source='min_hw_point', min_value=0)
+    maxHwPoint = serializers.IntegerField(source='max_hw_point', min_value=0)
+    minTestPoint = serializers.IntegerField(source='min_test_point', min_value=0)
+    maxTestPoint = serializers.IntegerField(source='max_test_point', min_value=0)
+    minAttendanceCount = serializers.IntegerField(source='min_attendance_count', min_value=0)
     isActive = serializers.BooleanField(source='is_active', default=True)
 
     class Meta:
@@ -72,13 +72,12 @@ class DiscountRegulationSerializer(serializers.ModelSerializer):
 def _resolve_target_student(request, user_id: str | None) -> tuple[User | None, Response | None]:
     if not user_id or user_id == request.user.pk:
         return request.user, None
-    if not is_staff_user(request.user):
+    if not is_active_staff(request.user):
         return None, Response({'message': 'Forbidden'}, status=403)
     target = User.objects.filter(pk=user_id).first()
     if not target:
         return None, Response({'message': 'Student not found'}, status=404)
-    gnames = managed_group_names(request.user)
-    if gnames is not None and target.group_number not in gnames:
+    if not can_access_student(request.user, target):
         return None, Response({'message': 'Student outside your groups'}, status=403)
     return target, None
 
@@ -119,7 +118,7 @@ class TabelAttendanceView(APIView):
     @extend_schema(operation_id='tabel_attendance_set', summary='Выставить посещаемость ученика', request=AttendanceSetSerializer, responses={200: MessageResponseSerializer, 400: ErrorResponseSerializer, 403: ErrorResponseSerializer})
     @transaction.atomic
     def post(self, request):
-        if not is_staff_user(request.user):
+        if not is_active_staff(request.user):
             return Response({'message': 'Staff privileges required'}, status=403)
         ser = AttendanceSetSerializer(data=request.data)
         if not ser.is_valid():
@@ -149,7 +148,7 @@ class TabelStandUpView(APIView):
     @extend_schema(operation_id='tabel_standup_set', summary='Выставить баллы StandUp за месяц', request=StandUpSetSerializer, responses={200: MessageResponseSerializer, 400: ErrorResponseSerializer, 403: ErrorResponseSerializer})
     @transaction.atomic
     def post(self, request):
-        if not is_staff_user(request.user):
+        if not is_active_staff(request.user):
             return Response({'message': 'Staff privileges required'}, status=403)
         ser = StandUpSetSerializer(data=request.data)
         if not ser.is_valid():
@@ -173,7 +172,7 @@ class TabelControlWorksView(APIView):
     @extend_schema(operation_id='tabel_control_work_set', summary='Выставить балл и комментарий за контрольную работу (№1 или №2)', request=ControlWorkSetSerializer, responses={200: MessageResponseSerializer, 400: ErrorResponseSerializer, 403: ErrorResponseSerializer})
     @transaction.atomic
     def post(self, request):
-        if not is_staff_user(request.user):
+        if not is_active_staff(request.user):
             return Response({'message': 'Staff privileges required'}, status=403)
         ser = ControlWorkSetSerializer(data=request.data)
         if not ser.is_valid():

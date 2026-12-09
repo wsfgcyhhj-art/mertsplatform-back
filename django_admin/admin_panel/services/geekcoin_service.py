@@ -89,6 +89,8 @@ def transfer_geekcoins(
     if idempotency_key:
         existing = GeekCoinTransaction.objects.filter(idempotency_key=idempotency_key).first()
         if existing:
+            if existing.from_user_id != student.pk or existing.tx_type != GeekCoinTransactionType.TRANSFER_IN:
+                raise GeekCoinError('Ключ идемпотентности уже используется другим запросом', 409)
             return existing
 
     mentor = None
@@ -100,7 +102,7 @@ def transfer_geekcoins(
     elif mentor_id:
         mentor = User.objects.filter(pk=mentor_id, is_active=True).first()
     elif help_request_id:
-        hr = HelpRequest.objects.select_related('mentor').filter(pk=help_request_id).first()
+        hr = HelpRequest.objects.select_related('mentor').filter(pk=help_request_id, student=student).first()
         if not hr:
             raise GeekCoinError('Запрос помощи не найден', 404)
         mentor = hr.mentor
@@ -122,6 +124,8 @@ def transfer_geekcoins(
     if allowance.transfers_used >= allowance.transfers_limit:
         raise GeekCoinError('Месячный лимит переводов Гиккоинов исчерпан', 400)
 
+    if isinstance(amount, bool):
+        raise GeekCoinError('Некорректный номинал перевода', 400)
     chosen_amount = int(amount) if amount is not None else allowance.nominal_amount
     if chosen_amount not in ALLOWED_NOMINALS:
         raise GeekCoinError(f'Допустимые номиналы: {", ".join(map(str, ALLOWED_NOMINALS))}', 400)
@@ -137,17 +141,26 @@ def transfer_geekcoins(
     account = ensure_mentor_account(mentor)
     account = MentorAccount.objects.select_for_update().get(pk=account.pk)
 
-    tx = GeekCoinTransaction.objects.create(
-        tx_type=GeekCoinTransactionType.TRANSFER_IN,
-        mentor_account=account,
-        from_user=student,
-        performed_by=student,
-        help_request=hr_obj,
-        amount=chosen_amount,
-        year_month=ym,
-        idempotency_key=idempotency_key or None,
-        comment=(comment or '').strip()[:500],
-    )
+    try:
+        with transaction.atomic():
+            tx = GeekCoinTransaction.objects.create(
+                tx_type=GeekCoinTransactionType.TRANSFER_IN,
+                mentor_account=account,
+                from_user=student,
+                performed_by=student,
+                help_request=hr_obj,
+                amount=chosen_amount,
+                year_month=ym,
+                idempotency_key=idempotency_key or None,
+                comment=(comment or '').strip()[:500],
+            )
+    except IntegrityError:
+        if idempotency_key:
+            existing = GeekCoinTransaction.objects.filter(idempotency_key=idempotency_key).first()
+            if existing and existing.from_user_id == student.pk and existing.tx_type == GeekCoinTransactionType.TRANSFER_IN:
+                return existing
+            raise GeekCoinError('Ключ идемпотентности уже используется другим запросом', 409)
+        raise
 
     allowance.transfers_used += 1
     allowance.updated_at = timezone.now()
@@ -190,11 +203,17 @@ def payout_mentor_account(
         raise GeekCoinError('Выплата доступна только Руководителю (OWNER) и Куратору (CURATOR)', 403)
 
     if idempotency_key:
-        existing = GeekCoinTransaction.objects.filter(idempotency_key=idempotency_key).first()
+        existing = GeekCoinTransaction.objects.select_related('mentor_account').filter(idempotency_key=idempotency_key).first()
         if existing:
+            if (
+                existing.performed_by_id != actor.pk
+                or existing.mentor_account.mentor_id != mentor_id
+                or existing.tx_type != GeekCoinTransactionType.PAYOUT
+            ):
+                raise GeekCoinError('Ключ идемпотентности уже используется другим запросом', 409)
             return existing
 
-    mentor = User.objects.filter(pk=mentor_id).first()
+    mentor = User.objects.select_for_update().filter(pk=mentor_id).first()
     if not mentor:
         raise GeekCoinError('Ментор не найден', 404)
 
@@ -204,7 +223,7 @@ def payout_mentor_account(
     if payout_all:
         payout_amount = account.balance
     else:
-        if amount is None or int(amount) <= 0:
+        if amount is None or isinstance(amount, bool) or int(amount) <= 0:
             raise GeekCoinError('Укажите положительную сумму выплаты или payoutAll=true', 400)
         payout_amount = int(amount)
 

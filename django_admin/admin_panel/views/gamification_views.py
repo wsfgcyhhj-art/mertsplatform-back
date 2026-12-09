@@ -1,6 +1,6 @@
 from admin_panel.achievement_icons import to_absolute_media_url
 from admin_panel.serializers import EmptyRequestSerializer
-from admin_panel.api_utils import qparam, parse_bool_param, resolve_ordering, paginate_list_or_qs
+from admin_panel.api_utils import MAX_PAGE_SIZE, qparam, parse_bool_param, resolve_ordering, paginate_list_or_qs
 from admin_panel.services.group_service import normalize_group_number
 from admin_panel.services.score_service import annotate_user_scores
 from django.db.models import Count, Q
@@ -249,11 +249,12 @@ class LeaderboardView(APIView):
 
         try:
             page = int(qparam(request, 'page', default=1))
-            limit = int(qparam(request, 'limit', 'pageSize', default=50))
+            limit = int(qparam(request, 'limit', 'pageSize', 'page_size', default=50))
         except (TypeError, ValueError):
             return Response({'message': 'Invalid pagination'}, status=400)
-        if not 1 <= page <= 100000 or not 1 <= limit <= 200:
+        if not 1 <= page <= 100000 or limit < 1:
             return Response({'message': 'Invalid pagination'}, status=400)
+        limit = min(limit, MAX_PAGE_SIZE)
 
         students_qs = User.objects.filter(role=RoleChoices.STUDENT, is_active=True)
 

@@ -4,7 +4,7 @@ from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 from admin_panel.achievement_icons import to_absolute_media_url
-from admin_panel.api_utils import validate_safe_url
+from admin_panel.api_utils import bounded_limit, validate_safe_url
 from admin_panel.serializers import EmptyRequestSerializer
 import uuid
 from rest_framework.views import APIView
@@ -423,10 +423,13 @@ class UserAchievementsListView(APIView):
 
     @extend_schema(operation_id="users_me_achievements", summary="Список достижений текущего пользователя", responses={200: UserAchievementSerializer(many=True)})
     def get(self, request):
+        limit, err = bounded_limit(request, default=100)
+        if err:
+            return Response({'message': err}, status=400)
         achievements = (
             UserAchievement.objects.filter(user_id=request.user.id)
             .select_related('achievement')
-            .order_by('-awarded_at')
+            .order_by('-awarded_at')[:limit]
         )
         serializer = UserAchievementSerializer(achievements, many=True, context={'request': request})
         return Response(serializer.data)

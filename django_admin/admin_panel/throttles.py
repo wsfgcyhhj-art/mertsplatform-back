@@ -28,7 +28,7 @@ def client_ip(request):
 
 
 @transaction.atomic
-def consume_auth_attempt(ip, login='', *, scope='auth', ip_limit=None, account_limit=None):
+def consume_auth_attempt(ip, login='', *, scope='auth', ip_limit=None, account_limit=None, window_seconds: int = 300):
     resolved_ip_limit = ip_limit if ip_limit is not None else settings.AUTH_RATE_LIMIT * 5
     resolved_account_limit = account_limit if account_limit is not None else settings.AUTH_RATE_LIMIT
     ip_prefix = 'ip:' if scope == 'auth' else f'{scope}:ip:'
@@ -51,9 +51,9 @@ def consume_auth_attempt(ip, login='', *, scope='auth', ip_limit=None, account_l
         else:
             if timezone.is_naive(started_at):
                 started_at = timezone.make_aware(started_at, dt_timezone.utc)
-            if (now - started_at).total_seconds() >= 300:
+            if (now - started_at).total_seconds() >= window_seconds:
                 bucket.started_at, bucket.attempts = now, 0
-                AuthRateBucket.objects.filter(started_at__lt=now - timedelta(hours=1)).delete()
+                AuthRateBucket.objects.filter(started_at__lt=now - timedelta(hours=24)).delete()
         bucket.attempts += 1
         bucket.save()
         if bucket.attempts > limit:
@@ -99,6 +99,54 @@ class GitHubValidateThrottle(BaseThrottle):
 
     def wait(self):
         return 300
+
+
+class AssistantThrottle(BaseThrottle):
+    def allow_request(self, request, view):
+        login = getattr(request.user, 'login', '') if getattr(request, 'user', None) else ''
+        return consume_auth_attempt(
+            client_ip(request),
+            login,
+            scope='ai_assistant',
+            ip_limit=int(getattr(settings, 'AI_ASSISTANT_IP_RATE_LIMIT', 20)),
+            account_limit=int(getattr(settings, 'AI_ASSISTANT_RATE_LIMIT', 10)),
+            window_seconds=60,
+        )
+
+    def wait(self):
+        return 60
+
+
+class AiCheckThrottle(BaseThrottle):
+    def allow_request(self, request, view):
+        login = getattr(request.user, 'login', '') if getattr(request, 'user', None) else ''
+        return consume_auth_attempt(
+            client_ip(request),
+            login,
+            scope='ai_check',
+            ip_limit=20,
+            account_limit=10,
+            window_seconds=60,
+        )
+
+    def wait(self):
+        return 60
+
+
+class TutorThrottle(BaseThrottle):
+    def allow_request(self, request, view):
+        login = getattr(request.user, 'login', '') if getattr(request, 'user', None) else ''
+        return consume_auth_attempt(
+            client_ip(request),
+            login,
+            scope='ai_tutor',
+            ip_limit=50,
+            account_limit=int(getattr(settings, 'AI_TUTOR_RATE_LIMIT', 25)),
+            window_seconds=60,
+        )
+
+    def wait(self):
+        return 60
 
 
 class AdminLoginThrottleMiddleware:

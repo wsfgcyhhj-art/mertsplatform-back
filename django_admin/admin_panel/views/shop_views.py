@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, OpenApiParameter
 
 from admin_panel.achievement_icons import to_absolute_media_url
-from admin_panel.api_utils import qparam, parse_bool_param, resolve_ordering, paginate_list_or_qs
+from admin_panel.api_utils import qparam, parse_bool_param, resolve_ordering, paginate_list_or_qs, bounded_limit
 from admin_panel.models import ShopItemTypeChoices, ShopOrder, ShopOrderStatus, ShopProduct
 from admin_panel.serializers import PaginatedMetaMixin
 from admin_panel.services.shop_service import ShopConflict, place_order, shop_balance, visible_shop_products
@@ -53,6 +53,16 @@ class ShopPurchaseSerializer(serializers.Serializer):
     comment = serializers.CharField(max_length=500, required=False, default='', allow_blank=True)
     requestId = serializers.UUIDField(required=False, help_text='Повторите тот же UUID при повторной отправке заказа.')
     expectedPriceCoins = serializers.IntegerField(required=False, min_value=0)
+
+    def validate(self, attrs):
+        raw = self.initial_data if isinstance(self.initial_data, dict) else {}
+        if 'quantity' in raw:
+            qty = raw.get('quantity')
+            if type(qty) is not int or qty != 1:
+                raise serializers.ValidationError({'quantity': 'Недопустимое количество товара.'})
+        if 'expectedPriceCoins' in raw and isinstance(raw.get('expectedPriceCoins'), bool):
+            raise serializers.ValidationError({'expectedPriceCoins': 'Некорректное значение цены.'})
+        return attrs
 
 
 class ShopCatalogSerializer(ShopBalanceSerializer, PaginatedMetaMixin):
@@ -163,5 +173,8 @@ class MyShopOrdersView(APIView):
             {'createdAt': 'created_at', 'priceCoins': 'price_coins', 'status': 'status'},
             ['-created_at', '-id'],
         )
-        orders = orders.order_by(*ordering)[:200]
+        limit, err = bounded_limit(request, default=50)
+        if err:
+            return Response({'message': err}, status=400)
+        orders = orders.order_by(*ordering)[:limit]
         return Response(ShopOrderSerializer(orders, many=True).data)

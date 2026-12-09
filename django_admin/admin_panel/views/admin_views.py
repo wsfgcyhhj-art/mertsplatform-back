@@ -7,7 +7,7 @@ from admin_panel.serializers import validate_new_password
 from admin_panel.serializers import EmptyRequestSerializer
 from admin_panel.services.score_service import annotate_user_scores
 from admin_panel.permissions import is_owner
-from admin_panel.services.rbac_service import can_manage_user, get_active_role, is_staff_user, managed_group_names
+from admin_panel.services.rbac_service import can_manage_user, filter_student_scoped_qs, get_active_role, is_active_staff
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -93,16 +93,17 @@ class AdminUsersListView(APIView):
         ],
     )
     def get(self, request):
-        if not is_staff_user(request.user):
+        if not is_active_staff(request.user):
             return Response(
                 {"statusCode": 403, "error": "Forbidden", "message": "Staff privileges required"},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        qs = annotate_user_scores(User.objects.select_related('study_group'))
-        group_names = managed_group_names(request.user)
-        if group_names is not None:
-            qs = qs.filter(group_number__in=group_names)
+        qs = filter_student_scoped_qs(
+            annotate_user_scores(User.objects.select_related('study_group')),
+            request.user,
+            user_prefix='',
+        )
         role = qparam(request, 'role')
         if role:
             role_up = role.strip().upper()
@@ -349,16 +350,18 @@ class AdminStatsView(APIView):
         responses={200: AdminStatsResponseSerializer, 403: ErrorResponseSerializer},
     )
     def get(self, request):
-        if not is_staff_user(request.user):
+        if not is_active_staff(request.user):
             return Response(
                 {"statusCode": 403, "error": "Forbidden", "message": "Staff privileges required"},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        total_students = User.objects.filter(role=RoleChoices.STUDENT).count()
-        total_submissions = Submission.objects.count()
-        pending_submissions = Submission.objects.filter(status__in=[SubmissionStatusChoices.SENT, SubmissionStatusChoices.IN_REVIEW]).count()
-        accepted_submissions = Submission.objects.filter(status=SubmissionStatusChoices.ACCEPTED).count()
+        students_qs = filter_student_scoped_qs(User.objects.filter(role=RoleChoices.STUDENT), request.user, user_prefix='')
+        subs_qs = filter_student_scoped_qs(Submission.objects.all(), request.user, user_prefix='user')
+        total_students = students_qs.count()
+        total_submissions = subs_qs.count()
+        pending_submissions = subs_qs.filter(status__in=[SubmissionStatusChoices.SENT, SubmissionStatusChoices.IN_REVIEW]).count()
+        accepted_submissions = subs_qs.filter(status=SubmissionStatusChoices.ACCEPTED).count()
 
         return Response({
             "totalStudents": total_students,

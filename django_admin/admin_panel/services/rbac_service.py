@@ -1,3 +1,4 @@
+from django.db.models import Q
 from admin_panel.models import RoleChoices, StaffGroupAssignment, StudyGroup, User
 
 ROLE_RANK = {
@@ -41,6 +42,48 @@ def role_rank(role: str | None) -> int:
 
 def is_staff_user(user) -> bool:
     return bool(user and getattr(user, 'is_authenticated', False) and getattr(user, 'role', None) in STAFF_ROLES)
+
+
+def is_active_staff(user) -> bool:
+    return bool(user and getattr(user, 'is_authenticated', False) and get_active_role(user) in STAFF_ROLES)
+
+
+def can_access_student(actor, student) -> bool:
+    if not actor or not getattr(actor, 'is_authenticated', False) or not student:
+        return False
+    if actor.pk == student.pk:
+        return True
+    role = get_active_role(actor)
+    if role in (RoleChoices.OWNER, RoleChoices.CURATOR):
+        return True
+    if role in (RoleChoices.SENIOR_MENTOR, RoleChoices.MENTOR):
+        mids = set(subordinate_mentor_ids(actor))
+        gids = set(managed_group_ids(actor) or [])
+        gnames = {n.strip().lower() for n in (managed_group_names(actor) or []) if n}
+        return bool(
+            getattr(student, 'mentor_id', None) in mids
+            or (getattr(student, 'study_group_id', None) and student.study_group_id in gids)
+            or ((getattr(student, 'group_number', None) or '').strip().lower() in gnames)
+        )
+    return False
+
+
+def filter_student_scoped_qs(qs, actor, *, user_prefix: str = 'user'):
+    role = get_active_role(actor)
+    if role in (RoleChoices.OWNER, RoleChoices.CURATOR):
+        return qs
+    if role in (RoleChoices.SENIOR_MENTOR, RoleChoices.MENTOR):
+        mids = subordinate_mentor_ids(actor)
+        gids = managed_group_ids(actor) or []
+        gnames = managed_group_names(actor) or []
+        p = f'{user_prefix}__' if user_prefix else ''
+        return qs.filter(
+            Q(**{f'{p}mentor_id__in': mids})
+            | Q(**{f'{p}study_group_id__in': gids})
+            | Q(**{f'{p}group_number__in': gnames})
+        ).distinct()
+    id_field = f'{user_prefix}_id' if user_prefix else 'id'
+    return qs.filter(**{id_field: actor.pk})
 
 
 def get_available_roles(user) -> list[str]:

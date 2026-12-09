@@ -1,4 +1,9 @@
-from django.db import transaction
+from datetime import datetime, time, timezone as dt_timezone
+from zoneinfo import ZoneInfo
+
+from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
@@ -6,6 +11,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from admin_panel.api_utils import bounded_limit, validate_safe_url
 from admin_panel.models import (
     AssistantConversation,
     AssistantMessage,
@@ -29,7 +35,18 @@ from admin_panel.models import (
 )
 from admin_panel.serializers import ErrorResponseSerializer, MessageResponseSerializer
 from admin_panel.services.assistant_service import ask_student_assistant
-from admin_panel.services.rbac_service import can_edit_curriculum, get_active_role, is_staff_user
+from admin_panel.services.group_service import normalize_group_number
+from admin_panel.services.learning_service import visible_lessons
+from admin_panel.services.rbac_service import (
+    can_edit_curriculum,
+    get_active_role,
+    is_active_staff,
+    is_staff_user,
+    managed_group_names,
+)
+from admin_panel.throttles import AssistantThrottle
+
+BISHKEK_TZ = ZoneInfo('Asia/Bishkek')
 
 
 # --- Assistant ---
@@ -64,12 +81,18 @@ class AssistantChatsView(APIView):
     permission_classes = (IsAuthenticated,)
     serializer_class = AssistantConversationSerializer
 
+    def get_throttles(self):
+        return [AssistantThrottle()] if self.request.method == 'POST' else []
+
     @extend_schema(operation_id='assistant_chats_list', summary='Список диалогов AI-ассистента', responses={200: AssistantConversationSerializer(many=True)})
     def get(self, request):
-        qs = AssistantConversation.objects.filter(user=request.user)[:50]
+        limit, err = bounded_limit(request, default=50)
+        if err:
+            return Response({'message': err}, status=400)
+        qs = AssistantConversation.objects.filter(user=request.user)[:limit]
         return Response(AssistantConversationSerializer(qs, many=True).data)
 
-    @extend_schema(operation_id='assistant_chats_create', summary='Создать новый диалог AI-ассистента', request=AssistantConversationSerializer, responses={201: AssistantConversationSerializer})
+    @extend_schema(operation_id='assistant_chats_create', summary='Создать новый диалог AI-ассистента', request=AssistantConversationSerializer, responses={201: AssistantConversationSerializer, 429: ErrorResponseSerializer})
     def post(self, request):
         title = (request.data.get('title') if isinstance(request.data, dict) else '') or 'Новый диалог'
         conv = AssistantConversation.objects.create(user=request.user, title=str(title)[:255])
@@ -80,28 +103,52 @@ class AssistantMessagesView(APIView):
     permission_classes = (IsAuthenticated,)
     serializer_class = AssistantAskRequestSerializer
 
+    def get_throttles(self):
+        return [AssistantThrottle()] if self.request.method == 'POST' else []
+
     @extend_schema(operation_id='assistant_messages_list', summary='Сообщения диалога AI-ассистента', responses={200: AssistantMessageSerializer(many=True), 404: ErrorResponseSerializer})
     def get(self, request, id: str):
+        limit, err = bounded_limit(request, default=100)
+        if err:
+            return Response({'message': err}, status=400)
         conv = AssistantConversation.objects.filter(pk=id, user=request.user).first()
         if not conv:
             return Response({'message': 'Not found'}, status=404)
-        return Response(AssistantMessageSerializer(conv.messages.all(), many=True).data)
+        return Response(AssistantMessageSerializer(conv.messages.all()[:limit], many=True).data)
 
-    @extend_schema(operation_id='assistant_messages_create', summary='Задать вопрос AI-ассистенту по расписанию/ДЗ/табелю', request=AssistantAskRequestSerializer, responses={201: AssistantAskResponseSerializer, 404: ErrorResponseSerializer})
-    @transaction.atomic
+    @extend_schema(operation_id='assistant_messages_create', summary='Задать вопрос AI-ассистенту по расписанию/ДЗ/табелю', request=AssistantAskRequestSerializer, responses={201: AssistantAskResponseSerializer, 400: ErrorResponseSerializer, 404: ErrorResponseSerializer, 429: ErrorResponseSerializer})
     def post(self, request, id: str):
-        conv = AssistantConversation.objects.filter(pk=id, user=request.user).first()
-        if not conv:
-            return Response({'message': 'Not found'}, status=404)
         ser = AssistantAskRequestSerializer(data=request.data)
         if not ser.is_valid():
             return Response({'message': ser.errors}, status=400)
         q_text = ser.validated_data['message'].strip()
-        user_msg = AssistantMessage.objects.create(conversation=conv, role='user', content=q_text, sources=[])
+        if not q_text:
+            return Response({'message': 'Сообщение не может быть пустым'}, status=400)
+
+        daily_limit = int(getattr(settings, 'AI_ASSISTANT_DAILY_LIMIT', 30))
+        today_local = timezone.localdate(timezone=BISHKEK_TZ)
+        day_start = datetime.combine(today_local, time.min, tzinfo=BISHKEK_TZ).astimezone(dt_timezone.utc)
+
+        with transaction.atomic():
+            User.objects.select_for_update().only('pk').get(pk=request.user.pk)
+            conv = AssistantConversation.objects.filter(pk=id, user=request.user).first()
+            if not conv:
+                return Response({'message': 'Not found'}, status=404)
+            used_today = AssistantMessage.objects.filter(
+                conversation__user=request.user,
+                role='user',
+                created_at__gte=day_start,
+            ).count()
+            if used_today >= daily_limit:
+                return Response(
+                    {'message': f'Дневной лимит сообщений к AI-ассистенту исчерпан ({daily_limit} в сутки). Попробуйте завтра.'},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+            user_msg = AssistantMessage.objects.create(conversation=conv, role='user', content=q_text, sources=[])
+
         reply, sources = ask_student_assistant(request.user, q_text)
         bot_msg = AssistantMessage.objects.create(conversation=conv, role='assistant', content=reply, sources=sources)
-        conv.updated_at = timezone.now()
-        conv.save(update_fields=['updated_at'])
+        AssistantConversation.objects.filter(pk=conv.pk).update(updated_at=timezone.now())
         return Response({
             'userMessage': AssistantMessageSerializer(user_msg).data,
             'assistantMessage': AssistantMessageSerializer(bot_msg).data,
@@ -129,10 +176,13 @@ class NotificationsListView(APIView):
 
     @extend_schema(operation_id='notifications_list', summary='In-App уведомления и счётчик непрочитанных', responses={200: NotificationListResponseSerializer})
     def get(self, request):
+        limit, err = bounded_limit(request, default=50)
+        if err:
+            return Response({'message': err}, status=400)
         qs = Notification.objects.filter(user=request.user)
         return Response({
             'unreadCount': qs.filter(is_read=False).count(),
-            'notifications': NotificationSerializer(qs[:50], many=True).data,
+            'notifications': NotificationSerializer(qs[:limit], many=True).data,
         })
 
 
@@ -196,26 +246,34 @@ class ChatsListView(APIView):
 
     @extend_schema(operation_id='chats_list', summary='Список чатов пользователя (групповой и личные)', responses={200: ChatRoomSerializer(many=True)})
     def get(self, request):
-        rooms = ChatRoom.objects.filter(participants__user=request.user).distinct()
+        limit, err = bounded_limit(request, default=50)
+        if err:
+            return Response({'message': err}, status=400)
+        rooms = ChatRoom.objects.filter(participants__user=request.user).distinct()[:limit]
         return Response(ChatRoomSerializer(rooms, many=True).data)
 
-    @extend_schema(operation_id='chats_create', summary='Создать чат (личный с ментором или групповой)', request=ChatCreateSerializer, responses={201: ChatRoomSerializer, 400: ErrorResponseSerializer})
+    @extend_schema(operation_id='chats_create', summary='Создать чат (личный с ментором или групповой)', request=ChatCreateSerializer, responses={201: ChatRoomSerializer, 400: ErrorResponseSerializer, 403: ErrorResponseSerializer})
     @transaction.atomic
     def post(self, request):
         ser = ChatCreateSerializer(data=request.data)
         if not ser.is_valid():
             return Response({'message': ser.errors}, status=400)
         d = ser.validated_data
+        peer = None
+        if d.get('peerUserId'):
+            peer = User.objects.filter(pk=d['peerUserId']).first()
+            if peer and not is_active_staff(request.user):
+                same_group = bool(request.user.study_group_id and peer.study_group_id == request.user.study_group_id)
+                if not is_staff_user(peer) and not same_group:
+                    return Response({'message': 'Forbidden'}, status=403)
         room = ChatRoom.objects.create(
             name=d.get('name') or 'Личный чат',
             is_group=d['isGroup'],
             group_id=request.user.study_group_id if d['isGroup'] else None,
         )
         ChatParticipant.objects.get_or_create(room=room, user=request.user)
-        if d.get('peerUserId'):
-            peer = User.objects.filter(pk=d['peerUserId']).first()
-            if peer:
-                ChatParticipant.objects.get_or_create(room=room, user=peer)
+        if peer:
+            ChatParticipant.objects.get_or_create(room=room, user=peer)
         return Response(ChatRoomSerializer(room).data, status=status.HTTP_201_CREATED)
 
 
@@ -225,9 +283,12 @@ class ChatMessagesView(APIView):
 
     @extend_schema(operation_id='chat_messages_list', summary='Сообщения чата', responses={200: ChatMessageSerializer(many=True), 403: ErrorResponseSerializer})
     def get(self, request, id: str):
+        limit, err = bounded_limit(request, default=100)
+        if err:
+            return Response({'message': err}, status=400)
         if not ChatParticipant.objects.filter(room_id=id, user=request.user).exists():
             return Response({'message': 'Forbidden'}, status=403)
-        msgs = ChatMessage.objects.filter(room_id=id).order_by('created_at')[:200]
+        msgs = ChatMessage.objects.filter(room_id=id).order_by('created_at')[:limit]
         return Response(ChatMessageSerializer(msgs, many=True).data)
 
     @extend_schema(operation_id='chat_messages_send', summary='Отправить сообщение в чат', request=ChatSendMessageSerializer, responses={201: ChatMessageSerializer, 403: ErrorResponseSerializer})
@@ -291,6 +352,8 @@ class LessonQuizView(APIView):
 
     @extend_schema(operation_id='lesson_quiz_get', summary='Получить онлайн-квиз урока (без правильных ответов)', responses={200: LessonQuizPublicSerializer, 404: ErrorResponseSerializer})
     def get(self, request, lesson_id: str):
+        if not is_active_staff(request.user) and not visible_lessons(request.user).filter(pk=lesson_id).exists():
+            return Response({'message': 'Quiz not found'}, status=404)
         quiz = LessonQuiz.objects.prefetch_related('questions').filter(lesson_id=lesson_id, is_active=True).first()
         if not quiz:
             return Response({'message': 'Quiz not found'}, status=404)
@@ -304,6 +367,11 @@ class LessonQuizView(APIView):
         lesson = Lesson.objects.filter(pk=lesson_id).first()
         if not lesson:
             return Response({'message': 'Lesson not found'}, status=404)
+        if get_active_role(request.user) == RoleChoices.SENIOR_MENTOR:
+            allowed_grps = {normalize_group_number(g) for g in (managed_group_names(request.user) or []) if g}
+            lesson_grp = normalize_group_number(lesson.group_number)
+            if not lesson_grp or lesson_grp == 'all' or lesson_grp not in allowed_grps:
+                return Response({'message': 'Forbidden'}, status=403)
         ser = LessonQuizCreateSerializer(data=request.data)
         if not ser.is_valid():
             return Response({'message': ser.errors}, status=400)
@@ -327,6 +395,8 @@ class LessonQuizSubmitView(APIView):
     @extend_schema(operation_id='lesson_quiz_submit', summary='Отправить ответы квиза и получить результат', request=QuizSubmitSerializer, responses={201: QuizAttemptSerializer, 404: ErrorResponseSerializer})
     @transaction.atomic
     def post(self, request, lesson_id: str):
+        if not is_active_staff(request.user) and not visible_lessons(request.user).filter(pk=lesson_id).exists():
+            return Response({'message': 'Quiz not found'}, status=404)
         quiz = LessonQuiz.objects.prefetch_related('questions').filter(lesson_id=lesson_id, is_active=True).first()
         if not quiz:
             return Response({'message': 'Quiz not found'}, status=404)
@@ -356,6 +426,15 @@ class StudentDocumentSerializer(serializers.ModelSerializer):
         fields = ('id', 'userId', 'docType', 'title', 'fileUrl', 'createdAt')
         read_only_fields = ('id', 'createdAt')
 
+    def validate_fileUrl(self, value):
+        try:
+            cleaned = validate_safe_url(value, allow_media_path=True, max_length=500)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.message)
+        if not cleaned:
+            raise serializers.ValidationError('Укажите корректную ссылку на документ.')
+        return cleaned
+
 
 class ProfileDocumentsView(APIView):
     permission_classes = (IsAuthenticated,)
@@ -363,7 +442,10 @@ class ProfileDocumentsView(APIView):
 
     @extend_schema(operation_id='profile_documents_list', summary='Документы и сертификаты студента', responses={200: StudentDocumentSerializer(many=True)})
     def get(self, request):
-        docs = StudentDocument.objects.filter(user=request.user)
+        limit, err = bounded_limit(request, default=100)
+        if err:
+            return Response({'message': err}, status=400)
+        docs = StudentDocument.objects.filter(user=request.user)[:limit]
         return Response(StudentDocumentSerializer(docs, many=True).data)
 
     @extend_schema(operation_id='profile_documents_create', summary='Выдать документ/сертификат студенту (OWNER/CURATOR)', request=StudentDocumentSerializer, responses={201: StudentDocumentSerializer, 403: ErrorResponseSerializer})
@@ -408,7 +490,10 @@ class ReferralsView(APIView):
 
     @extend_schema(operation_id='referrals_overview', summary='Реферальный код и список приглашённых (+1000 монет)', responses={200: ReferralOverviewSerializer})
     def get(self, request):
-        rewards = ReferralReward.objects.filter(referrer=request.user)
+        limit, err = bounded_limit(request, default=100)
+        if err:
+            return Response({'message': err}, status=400)
+        rewards = ReferralReward.objects.filter(referrer=request.user)[:limit]
         return Response({
             'referralCode': request.user.referral_code,
             'rewards': ReferralRewardSerializer(rewards, many=True).data,
@@ -425,17 +510,22 @@ class ReferralApplyView(APIView):
         ser = ReferralApplySerializer(data=request.data)
         if not ser.is_valid():
             return Response({'message': ser.errors}, status=400)
+        user = User.objects.select_for_update().get(pk=request.user.pk)
         code = ser.validated_data['code'].strip().upper()
         referrer = User.objects.filter(referral_code=code).first()
         if not referrer:
             return Response({'message': 'Реферальный код не найден'}, status=404)
-        if referrer.pk == request.user.pk:
+        if referrer.pk == user.pk:
             return Response({'message': 'Нельзя использовать собственный код'}, status=400)
-        if ReferralReward.objects.filter(referred_user=request.user).exists():
+        if ReferralReward.objects.filter(referred_user=user).exists():
             return Response({'message': 'Реферальный код уже применён'}, status=409)
-        request.user.referred_by = referrer
-        request.user.save(update_fields=['referred_by', 'updated_at'])
-        rw = ReferralReward.objects.create(referrer=referrer, referred_user=request.user, reward_coins=1000)
+        user.referred_by = referrer
+        user.save(update_fields=['referred_by', 'updated_at'])
+        try:
+            with transaction.atomic():
+                rw = ReferralReward.objects.create(referrer=referrer, referred_user=user, reward_coins=1000)
+        except IntegrityError:
+            return Response({'message': 'Реферальный код уже применён'}, status=409)
         return Response(ReferralRewardSerializer(rw).data, status=status.HTTP_201_CREATED)
 
 
@@ -489,11 +579,14 @@ class FeedbackListView(APIView):
 
     @extend_schema(operation_id='feedback_list', summary='Жалобы, предложения и заявки в менторы', responses={200: StudentFeedbackSerializer(many=True)})
     def get(self, request):
+        limit, err = bounded_limit(request, default=100)
+        if err:
+            return Response({'message': err}, status=400)
         if get_active_role(request.user) in (RoleChoices.OWNER, RoleChoices.CURATOR):
             qs = StudentFeedback.objects.all()
         else:
             qs = StudentFeedback.objects.filter(user=request.user)
-        return Response(StudentFeedbackSerializer(qs[:100], many=True).data)
+        return Response(StudentFeedbackSerializer(qs[:limit], many=True).data)
 
     @extend_schema(operation_id='feedback_create', summary='Отправить жалобу, предложение или заявку в менторы', request=StudentFeedbackSerializer, responses={201: StudentFeedbackSerializer, 400: ErrorResponseSerializer})
     def post(self, request):

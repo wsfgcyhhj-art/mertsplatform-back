@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from admin_panel.achievement_icons import to_absolute_media_url
-from admin_panel.api_utils import safe_public_url, validate_safe_url
+from admin_panel.api_utils import bounded_limit, safe_public_url, validate_safe_url
 from admin_panel.models import Hackathon, HackathonStatus, RoleChoices
 from admin_panel.services.github_service import GitHubValidationError, parse_github_repo_url
 from admin_panel.services.hackathon_service import can_enter, find_hackathon, groupmates, register_team, submit_solution
@@ -134,12 +134,15 @@ class StudentHackathonView(APIView):
 class HackathonListView(APIView):
     @extend_schema(operation_id='hackathons_list', summary='Доступные хакатоны', responses=HackathonListSerializer)
     def get(self, request):
+        limit, err = bounded_limit(request, default=100)
+        if err:
+            return Response({'message': err}, status=400)
         now = timezone.now()
         membership = {
             team.hackathon_id: 'SUBMITTED' if hasattr(team, 'solution') else 'REGISTERED'
             for team in request.user.hackathon_teams.select_related('solution')
         }
-        events = [event_data(event, now, membership.get(event.pk)) for event in Hackathon.objects.all()
+        events = [event_data(event, now, membership.get(event.pk)) for event in Hackathon.objects.all()[:limit]
                   if can_enter(event, request.user)]
         return Response(HackathonListSerializer({'hackathons': events}).data)
 

@@ -2,7 +2,16 @@ import re
 from urllib.parse import urlsplit, urlunsplit
 from django.core.exceptions import ValidationError
 from rest_framework.exceptions import ParseError
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import JSONParser
+
+MAX_PAGE_SIZE = 100
+
+
+class BoundedPageNumberPagination(PageNumberPagination):
+    page_size = 50
+    page_size_query_param = 'page_size'
+    max_page_size = MAX_PAGE_SIZE
 
 
 def validate_safe_url(value: str, *, allow_media_path: bool = True, max_length: int = 500) -> str:
@@ -126,7 +135,20 @@ def resolve_ordering(raw_ordering, allowed_map, default_ordering):
     return resolved or default_ordering
 
 
-def paginate_list_or_qs(request, qs_or_list, *, max_unpaginated: int = 200):
+def bounded_limit(request, *, default: int = 50, max_limit: int = MAX_PAGE_SIZE) -> tuple[int | None, str | None]:
+    raw_limit = qparam(request, 'limit', 'pageSize', 'page_size')
+    if raw_limit in (None, ''):
+        return min(default, max_limit), None
+    try:
+        limit = int(raw_limit)
+    except (TypeError, ValueError):
+        return None, 'Invalid pagination'
+    if limit < 1:
+        return None, 'Invalid pagination'
+    return min(limit, max_limit), None
+
+
+def paginate_list_or_qs(request, qs_or_list, *, max_unpaginated: int = MAX_PAGE_SIZE):
     raw_page = qparam(request, 'page')
     raw_limit = qparam(request, 'limit', 'pageSize', 'page_size')
     if raw_page is None and raw_limit is None:
@@ -136,8 +158,9 @@ def paginate_list_or_qs(request, qs_or_list, *, max_unpaginated: int = 200):
         limit = int(raw_limit if raw_limit not in (None, '') else 50)
     except (TypeError, ValueError):
         return {'error': 'Invalid pagination'}, None
-    if not (1 <= page <= 100000) or not (1 <= limit <= 200):
+    if not (1 <= page <= 100000) or limit < 1:
         return {'error': 'Invalid pagination'}, None
+    limit = min(limit, MAX_PAGE_SIZE)
     total = qs_or_list.count() if hasattr(qs_or_list, 'count') else len(qs_or_list)
     start = (page - 1) * limit
     items = list(qs_or_list[start:start + limit])

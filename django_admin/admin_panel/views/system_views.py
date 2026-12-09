@@ -5,6 +5,7 @@ from rest_framework import serializers, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, OpenApiParameter
+from admin_panel.api_utils import MAX_PAGE_SIZE
 from admin_panel.models import AuthVignetteItem, MediaAsset
 from admin_panel.serializers import (
     EmptyRequestSerializer,
@@ -259,7 +260,7 @@ class SystemConfigView(APIView):
             "paginationDefaults": {
                 "defaultPage": 1,
                 "defaultLimit": 50,
-                "maxLimit": 200,
+                "maxLimit": MAX_PAGE_SIZE,
             },
             "telegram": {
                 "botUsername": bot_username,

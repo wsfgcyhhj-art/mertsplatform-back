@@ -4,6 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from admin_panel.api_utils import bounded_limit
 from admin_panel.models import GeekCoinTransaction, MentorAccount, RoleChoices, User
 from admin_panel.serializers import ErrorResponseSerializer
 from admin_panel.services.geekcoin_service import (
@@ -15,7 +16,7 @@ from admin_panel.services.geekcoin_service import (
     payout_mentor_account,
     transfer_geekcoins,
 )
-from admin_panel.services.rbac_service import get_active_role, is_staff_user, subordinate_mentor_ids
+from admin_panel.services.rbac_service import get_active_role, is_active_staff, subordinate_mentor_ids
 
 
 class StudentGeekCoinAllowanceSerializer(serializers.Serializer):
@@ -61,9 +62,17 @@ class GeekCoinTransferRequestSerializer(serializers.Serializer):
     qrToken = serializers.CharField(required=False, allow_blank=True)
     mentorId = serializers.CharField(required=False, allow_blank=True)
     helpRequestId = serializers.CharField(required=False, allow_blank=True)
-    amount = serializers.IntegerField(required=False)
+    amount = serializers.IntegerField(required=False, min_value=1)
     idempotencyKey = serializers.CharField(required=False, allow_blank=True, max_length=128)
     comment = serializers.CharField(required=False, allow_blank=True, max_length=500)
+
+    def validate(self, attrs):
+        raw = self.initial_data if isinstance(self.initial_data, dict) else {}
+        if 'amount' in raw and raw.get('amount') is not None:
+            val = raw.get('amount')
+            if isinstance(val, (bool, float)):
+                raise serializers.ValidationError({'amount': 'Сумма должна быть целым положительным числом.'})
+        return attrs
 
 
 class MentorPayoutRequestSerializer(serializers.Serializer):
@@ -71,6 +80,14 @@ class MentorPayoutRequestSerializer(serializers.Serializer):
     payoutAll = serializers.BooleanField(required=False, default=False)
     comment = serializers.CharField(required=False, allow_blank=True, max_length=500)
     idempotencyKey = serializers.CharField(required=False, allow_blank=True, max_length=128)
+
+    def validate(self, attrs):
+        raw = self.initial_data if isinstance(self.initial_data, dict) else {}
+        if 'amount' in raw and raw.get('amount') is not None:
+            val = raw.get('amount')
+            if isinstance(val, (bool, float)):
+                raise serializers.ValidationError({'amount': 'Сумма выплаты должна быть целым положительным числом.'})
+        return attrs
 
 
 class MentorPayoutResponseSerializer(serializers.Serializer):
@@ -116,10 +133,13 @@ class MentorAccountView(APIView):
 
     @extend_schema(operation_id='geekcoin_mentor_account', summary='Лицевой счёт, QR-токен и история операций ментора', responses={200: MentorAccountResponseSerializer, 403: ErrorResponseSerializer})
     def get(self, request):
-        if not is_staff_user(request.user):
+        if not is_active_staff(request.user):
             return Response({'message': 'Staff privileges required'}, status=403)
+        limit, err = bounded_limit(request, default=50)
+        if err:
+            return Response({'message': err}, status=400)
         own = ensure_mentor_account(request.user)
-        txs = GeekCoinTransaction.objects.filter(mentor_account=own).order_by('-created_at')[:50]
+        txs = GeekCoinTransaction.objects.filter(mentor_account=own).order_by('-created_at')[:limit]
 
         sub_accounts = []
         role = get_active_role(request.user)

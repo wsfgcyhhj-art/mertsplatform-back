@@ -26,6 +26,12 @@ backend/.env*
 .env.local
 .neon
 .neon/
+*.bak
+*.sql
+*.dump
+*.pem
+*.key
+.htpasswd*
 
 # Python / Django
 venv/

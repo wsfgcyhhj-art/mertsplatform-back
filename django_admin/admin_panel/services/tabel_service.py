@@ -58,7 +58,7 @@ def calculate_discount_som(hw_total: int, control_total: int, attendance_count: 
 
 def compute_student_tabel(student: User, months: list[int] | None = None) -> list[dict]:
     if not months:
-        max_m = max(student.current_month or 1, 1)
+        max_m = min(24, max(student.current_month or 1, 1))
         months = list(range(1, max_m + 1))
 
     att_rows = AttendanceRecord.objects.filter(user=student, month__in=months)

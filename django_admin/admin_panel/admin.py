@@ -19,11 +19,34 @@ import os
 import re
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.actions import delete_selected as django_delete_selected
 from django.contrib.admin.utils import unquote
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils import timezone
-from unfold.admin import ModelAdmin, TabularInline
+from unfold.admin import ModelAdmin as UnfoldModelAdmin, TabularInline
+
+
+def owner_only_delete_selected(modeladmin, request, queryset):
+    if not is_admin_owner(request.user):
+        raise PermissionDenied('Массовое удаление доступно только владельцу (OWNER).')
+    return django_delete_selected(modeladmin, request, queryset)
+
+
+owner_only_delete_selected.allowed_permissions = ('delete',)
+owner_only_delete_selected.short_description = django_delete_selected.short_description
+admin.site.add_action(owner_only_delete_selected, 'delete_selected')
+
+
+class ModelAdmin(UnfoldModelAdmin):
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        if actions and not is_admin_owner(request.user):
+            actions.pop('delete_selected', None)
+        return actions
+
+    def has_delete_permission(self, request, obj=None):
+        return is_admin_owner(request.user) and super().has_delete_permission(request, obj=obj)
 from unfold.contrib.filters.admin import DropdownFilter
 from unfold.decorators import action as unfold_action
 from .achievement_icons import (
@@ -2676,11 +2699,32 @@ class StaffGroupAssignmentAdmin(ModelAdmin):
     list_display = ('user', 'group', 'role', 'created_at')
     list_filter = ('role',)
 
+    def has_view_permission(self, request, obj=None):
+        return is_admin_owner(request.user)
+
+    def has_add_permission(self, request):
+        return is_admin_owner(request.user)
+
+    def has_change_permission(self, request, obj=None):
+        return is_admin_owner(request.user)
+
 
 @admin.register(MentorAccount)
 class MentorAccountAdmin(ModelAdmin):
     list_display = ('mentor', 'balance', 'total_earned', 'total_paid_out', 'qr_token')
     readonly_fields = ('id', 'qr_token', 'balance', 'total_earned', 'total_paid_out', 'created_at', 'updated_at')
+
+    def has_view_permission(self, request, obj=None):
+        return is_admin_owner(request.user)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return is_admin_owner(request.user)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(GeekCoinTransaction)
@@ -2689,10 +2733,31 @@ class GeekCoinTransactionAdmin(ModelAdmin):
     list_filter = ('tx_type', 'year_month')
     readonly_fields = ('id', 'created_at')
 
+    def has_view_permission(self, request, obj=None):
+        return is_admin_owner(request.user)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 @admin.register(DiscountRegulation)
 class DiscountRegulationAdmin(ModelAdmin):
     list_display = ('amount_som', 'min_hw_point', 'max_hw_point', 'min_test_point', 'max_test_point', 'min_attendance_count', 'is_active')
+
+    def has_view_permission(self, request, obj=None):
+        return is_admin_owner(request.user)
+
+    def has_add_permission(self, request):
+        return is_admin_owner(request.user)
+
+    def has_change_permission(self, request, obj=None):
+        return is_admin_owner(request.user)
 
 
 @admin.register(ScheduleSession)
@@ -2711,6 +2776,15 @@ class HelpRequestAdmin(ModelAdmin):
 class StudentDocumentAdmin(ModelAdmin):
     list_display = ('title', 'user', 'doc_type', 'created_at')
     list_filter = ('doc_type',)
+
+    def has_view_permission(self, request, obj=None):
+        return is_admin_owner(request.user)
+
+    def has_add_permission(self, request):
+        return is_admin_owner(request.user)
+
+    def has_change_permission(self, request, obj=None):
+        return is_admin_owner(request.user)
 
 
 @admin.register(StudentFeedback)

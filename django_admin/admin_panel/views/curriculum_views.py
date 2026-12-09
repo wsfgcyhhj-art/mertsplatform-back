@@ -10,8 +10,16 @@ from admin_panel.api_utils import qparam, parse_bool_param, resolve_ordering, pa
 from admin_panel.services.github_service import GitHubValidationError, validate_github_repository
 from admin_panel.services.group_service import normalize_group_number, with_normalized_group
 from admin_panel.services.outbox_service import enqueue_ai_review
-from admin_panel.services.rbac_service import can_edit_curriculum, is_staff_user
-from admin_panel.throttles import GitHubValidateThrottle
+from admin_panel.services.rbac_service import (
+    can_access_student,
+    can_edit_curriculum,
+    filter_student_scoped_qs,
+    get_active_role,
+    is_active_staff,
+    is_staff_user,
+    managed_group_names,
+)
+from admin_panel.throttles import AiCheckThrottle, GitHubValidateThrottle, client_ip, consume_auth_attempt
 from django.core.exceptions import ValidationError
 from admin_panel.serializers import CodeMessageErrorSerializer, EmptyRequestSerializer
 from django.db.models import F, Q
@@ -396,6 +404,15 @@ class TasksListView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        if get_active_role(request.user) == RoleChoices.SENIOR_MENTOR:
+            target_grp = normalize_group_number(serializer.validated_data.get('group_number'))
+            allowed_grps = {normalize_group_number(g) for g in (managed_group_names(request.user) or []) if g}
+            if not target_grp or target_grp == 'all' or target_grp not in allowed_grps:
+                return Response(
+                    {"statusCode": 403, "error": "Forbidden", "message": "Forbidden for this group"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
         task = serializer.save()
         return Response(TaskSerializer(task, context={'request': request}).data, status=status.HTTP_201_CREATED)
 
@@ -447,12 +464,28 @@ class TaskDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        if get_active_role(request.user) == RoleChoices.SENIOR_MENTOR:
+            allowed_grps = {normalize_group_number(g) for g in (managed_group_names(request.user) or []) if g}
+            cur_grp = normalize_group_number(task.group_number)
+            if not cur_grp or cur_grp == 'all' or cur_grp not in allowed_grps:
+                return Response(
+                    {"statusCode": 403, "error": "Forbidden", "message": "Forbidden for this group"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
         serializer = TaskSerializer(task, data=request.data, partial=True, context={'request': request})
         if not serializer.is_valid():
             return Response(
                 {"statusCode": 400, "error": "Bad Request", "message": serializer.errors},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if get_active_role(request.user) == RoleChoices.SENIOR_MENTOR and 'group_number' in serializer.validated_data:
+            new_grp = normalize_group_number(serializer.validated_data.get('group_number'))
+            if not new_grp or new_grp == 'all' or new_grp not in allowed_grps:
+                return Response(
+                    {"statusCode": 403, "error": "Forbidden", "message": "Forbidden for this group"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
 
         updated = serializer.save()
         return Response(TaskSerializer(updated, context={'request': request}).data)
@@ -479,6 +512,14 @@ class TaskDetailView(APIView):
                 {"statusCode": 404, "error": "Not Found", "message": "Task not found"},
                 status=status.HTTP_404_NOT_FOUND,
             )
+        if get_active_role(request.user) == RoleChoices.SENIOR_MENTOR:
+            allowed_grps = {normalize_group_number(g) for g in (managed_group_names(request.user) or []) if g}
+            cur_grp = normalize_group_number(task.group_number)
+            if not cur_grp or cur_grp == 'all' or cur_grp not in allowed_grps:
+                return Response(
+                    {"statusCode": 403, "error": "Forbidden", "message": "Forbidden for this group"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
         if Submission.objects.filter(task_id=task.id).exists():
             return Response(
                 {
@@ -526,9 +567,8 @@ class SubmissionsView(APIView):
         user = request.user
         qs = Submission.objects.all().select_related('user', 'task', 'reviewer')
 
-        if not is_staff_user(user):
-            qs = qs.filter(user_id=user.id)
-        else:
+        qs = filter_student_scoped_qs(qs, user, user_prefix='user')
+        if is_active_staff(user):
             user_id = qparam(request, 'userId', 'user_id')
             if user_id:
                 qs = qs.filter(user_id=user_id)
@@ -783,7 +823,7 @@ class SubmissionDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if not is_staff_user(request.user) and sub.user_id != request.user.id:
+        if sub.user_id != request.user.id and not can_access_student(request.user, sub.user):
             return Response(
                 {"statusCode": 403, "error": "Forbidden", "message": "Access denied"},
                 status=status.HTTP_403_FORBIDDEN,
@@ -805,7 +845,7 @@ class SubmissionDetailView(APIView):
     )
     @transaction.atomic
     def patch(self, request, id: str):
-        if not is_staff_user(request.user):
+        if not is_active_staff(request.user):
             return Response(
                 {"statusCode": 403, "error": "Forbidden", "message": "Mentor privileges required"},
                 status=status.HTTP_403_FORBIDDEN,
@@ -826,6 +866,11 @@ class SubmissionDetailView(APIView):
             return Response(
                 {"statusCode": 404, "error": "Not Found", "message": "Submission not found"},
                 status=status.HTTP_404_NOT_FOUND,
+            )
+        if not can_access_student(request.user, sub.user):
+            return Response(
+                {"statusCode": 403, "error": "Forbidden", "message": "Access denied"},
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         review = SubmissionReviewSerializer(data=request.data)
@@ -910,13 +955,14 @@ class TaskAiCheckResponseSerializer(serializers.Serializer):
 
 class TaskAiCheckView(APIView):
     permission_classes = (IsAuthenticated,)
+    throttle_classes = (AiCheckThrottle,)
     serializer_class = EmptyRequestSerializer
 
     @extend_schema(
         operation_id="task_ai_check",
         summary="Вкладка ИИ-проверки в карточке ДЗ (синхронизация с ai_feedback, экранирование HTML)",
         request=EmptyRequestSerializer,
-        responses={200: TaskAiCheckResponseSerializer, 403: ErrorResponseSerializer, 404: ErrorResponseSerializer},
+        responses={200: TaskAiCheckResponseSerializer, 403: ErrorResponseSerializer, 404: ErrorResponseSerializer, 429: ErrorResponseSerializer},
     )
     def post(self, request, id: str):
         task = Task.objects.filter(id=id).first()
@@ -937,6 +983,18 @@ class TaskAiCheckView(APIView):
             })
         queued = False
         if not sub.ai_feedback:
+            if not consume_auth_attempt(
+                client_ip(request),
+                request.user.login,
+                scope='ai_check_daily',
+                window_seconds=86400,
+                ip_limit=60,
+                account_limit=30,
+            ):
+                return Response(
+                    {"statusCode": 429, "error": "Too Many Requests", "message": "Дневной лимит ИИ-проверок исчерпан."},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
             enqueue_ai_review(sub.id, sub.solution_link or '', notify_mentors=False)
             queued = True
         raw = sub.ai_feedback

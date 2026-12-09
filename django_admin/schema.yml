@@ -360,6 +360,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssistantConversation'
           description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/assistant/chats/{id}/messages:
     get:
       operationId: assistant_messages_list
@@ -421,7 +427,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssistantAskResponse'
           description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
         '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '429':
           content:
             application/json:
               schema:
@@ -793,6 +811,12 @@ paths:
                 $ref: '#/components/schemas/ChatRoom'
           description: ''
         '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
           content:
             application/json:
               schema:
@@ -3409,6 +3433,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/tasks/{id}/apply-deadline-boost:
     post:
       operationId: task_apply_deadline_boost
@@ -3891,7 +3921,7 @@ paths:
           description: ''
     delete:
       operationId: workspace_group_delete
-      summary: Удалить группу (OWNER/CURATOR)
+      summary: Удалить группу (OWNER)
       parameters:
       - in: path
         name: id
@@ -4806,16 +4836,22 @@ components:
           readOnly: true
         amountSom:
           type: integer
+          minimum: 0
         minHwPoint:
           type: integer
+          minimum: 0
         maxHwPoint:
           type: integer
+          minimum: 0
         minTestPoint:
           type: integer
+          minimum: 0
         maxTestPoint:
           type: integer
+          minimum: 0
         minAttendanceCount:
           type: integer
+          minimum: 0
         isActive:
           type: boolean
           default: true
@@ -4837,16 +4873,22 @@ components:
       properties:
         amountSom:
           type: integer
+          minimum: 0
         minHwPoint:
           type: integer
+          minimum: 0
         maxHwPoint:
           type: integer
+          minimum: 0
         minTestPoint:
           type: integer
+          minimum: 0
         maxTestPoint:
           type: integer
+          minimum: 0
         minAttendanceCount:
           type: integer
+          minimum: 0
         isActive:
           type: boolean
           default: true
@@ -4918,6 +4960,7 @@ components:
           type: string
         amount:
           type: integer
+          minimum: 1
         idempotencyKey:
           type: string
           maxLength: 128
@@ -5313,6 +5356,7 @@ components:
           default: true
         amount:
           type: integer
+          minimum: 1
         idempotencyKey:
           type: string
           maxLength: 128
@@ -5708,16 +5752,22 @@ components:
       properties:
         amountSom:
           type: integer
+          minimum: 0
         minHwPoint:
           type: integer
+          minimum: 0
         maxHwPoint:
           type: integer
+          minimum: 0
         minTestPoint:
           type: integer
+          minimum: 0
         maxTestPoint:
           type: integer
+          minimum: 0
         minAttendanceCount:
           type: integer
+          minimum: 0
         isActive:
           type: boolean
           default: true

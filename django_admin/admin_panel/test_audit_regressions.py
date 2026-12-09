@@ -178,7 +178,7 @@ class AuditUnitRegressionTests(SimpleTestCase):
 
         page_meta, items = paginate_list_or_qs(Request(RequestFactory().get('/')), list(range(250)))
         self.assertIsNone(page_meta)
-        self.assertEqual(len(items), 200)
+        self.assertEqual(len(items), 100)
 
     @override_settings(TELEGRAM_BOT_TOKEN='123:test-token')
     def test_telegram_html_fallback_permanent_classification_and_polling_lifecycle(self):

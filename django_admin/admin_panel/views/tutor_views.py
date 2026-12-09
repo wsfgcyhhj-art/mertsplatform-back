@@ -9,6 +9,7 @@ from admin_panel.serializers import MessageResponseSerializer
 from admin_panel.services.ai_review_service import ai_api_key
 from admin_panel.services.learning_service import visible_lessons
 from admin_panel.services.tutor_service import TutorUnavailable, ask_tutor, remaining_today, reserve_question
+from admin_panel.throttles import TutorThrottle
 
 
 class TutorQuestionSerializer(serializers.Serializer):
@@ -40,6 +41,7 @@ class TutorQuotaView(APIView):
 
 class TutorAskView(APIView):
     permission_classes = (IsAuthenticated,)
+    throttle_classes = (TutorThrottle,)
 
     @extend_schema(summary='Задать вопрос о видеоуроке', request=TutorQuestionSerializer,
                    responses={200: TutorReplySerializer, 400: MessageResponseSerializer, 403: MessageResponseSerializer,
