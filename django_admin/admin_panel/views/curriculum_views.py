@@ -5,7 +5,6 @@ from datetime import timedelta, timezone as dt_timezone
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from admin_panel.models import ALLOWED_SUBMISSION_TRANSITIONS, TaskDeadlineExtension, User
-from django.core.validators import URLValidator
 from admin_panel.api_utils import qparam, parse_bool_param, resolve_ordering, paginate_list_or_qs
 from admin_panel.services.github_service import GitHubValidationError, validate_github_repository
 from admin_panel.services.group_service import normalize_group_number, with_normalized_group
@@ -20,7 +19,6 @@ from admin_panel.services.rbac_service import (
     managed_group_names,
 )
 from admin_panel.throttles import AiCheckThrottle, GitHubValidateThrottle, client_ip, consume_auth_attempt
-from django.core.exceptions import ValidationError
 from admin_panel.serializers import CodeMessageErrorSerializer, EmptyRequestSerializer
 from django.db.models import F, Q
 from django.utils import timezone

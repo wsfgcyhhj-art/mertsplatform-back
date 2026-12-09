@@ -3,8 +3,6 @@ import os
 from typing import Dict, List, Optional
 from urllib.parse import urlsplit
 
-DEFAULT_PUBLIC_BACKEND_URL = 'https://166.0.28.165.sslip.io'
-
 
 def _to_data_uri(svg: str) -> str:
     b64 = base64.b64encode(svg.strip().encode('utf-8')).decode('ascii')
@@ -176,8 +174,6 @@ def to_absolute_media_url(path: Optional[str], request=None) -> Optional[str]:
     ).strip().rstrip('/')
     if configured_base.startswith(('http://', 'https://')):
         return f'{configured_base}{cleaned}'
-    if os.getenv('TRUST_HTTPS_PROXY', '1') == '1':
-        return f'{DEFAULT_PUBLIC_BACKEND_URL}{cleaned}'
     return cleaned
 
 

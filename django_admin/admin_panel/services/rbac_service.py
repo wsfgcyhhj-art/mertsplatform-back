@@ -26,6 +26,8 @@ STAFF_ROLES = {
     RoleChoices.MENTOR,
 }
 
+OWNER_CURATOR_ROLES = (RoleChoices.OWNER, RoleChoices.CURATOR)
+
 
 def canonical_role(role: str | None) -> str:
     if not role:
@@ -46,6 +48,10 @@ def is_staff_user(user) -> bool:
 
 def is_active_staff(user) -> bool:
     return bool(user and getattr(user, 'is_authenticated', False) and get_active_role(user) in STAFF_ROLES)
+
+
+def is_owner_or_curator(user) -> bool:
+    return bool(user and getattr(user, 'is_authenticated', False) and get_active_role(user) in OWNER_CURATOR_ROLES)
 
 
 def can_access_student(actor, student) -> bool:

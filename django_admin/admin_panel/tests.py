@@ -1004,10 +1004,10 @@ class AdminSchemaRegressionTests(TransactionTestCase):
                 AchievementSerializer(ach).data['iconUrl'],
                 'https://api.example.com/api/v1/media/presets/icons/star.svg',
             )
-        with patch.dict(os.environ, {'BACKEND_PUBLIC_URL': '', 'SITE_URL': '', 'TRUST_HTTPS_PROXY': '1'}):
+        with override_settings(BACKEND_PUBLIC_URL=''), patch.dict(os.environ, {'BACKEND_PUBLIC_URL': '', 'SITE_URL': '', 'TRUST_HTTPS_PROXY': '1'}):
             self.assertEqual(
                 AchievementSerializer(ach).data['iconUrl'],
-                'https://166.0.28.165.sslip.io/api/v1/media/presets/icons/star.svg',
+                '/api/v1/media/presets/icons/star.svg',
             )
 
     def test_dangling_study_group_does_not_break_login_or_profile(self):
@@ -1407,8 +1407,13 @@ class BackendFlexibilityAndBugfixesTests(TransactionTestCase):
         )
 
         # 1. system/config exposes instructionPdfUrl and keeps instruction_pdf_asset_id private
+        from django.conf import settings as django_settings
         cfg = self.client.get('/api/v1/system/config').json()
-        expected_url = 'https://166.0.28.165.sslip.io/api/v1/media/instruction'
+        expected_url = (
+            f"{django_settings.BACKEND_PUBLIC_URL}/api/v1/media/instruction"
+            if django_settings.BACKEND_PUBLIC_URL
+            else '/api/v1/media/instruction'
+        )
         self.assertEqual(cfg['platform']['instructionPdfUrl'], expected_url)
         self.assertEqual(cfg['settings']['instruction_pdf_url'], expected_url)
         self.assertNotIn('instruction_pdf_asset_id', cfg['settings'])

@@ -17,6 +17,7 @@ from admin_panel.models import (
 )
 from admin_panel.serializers import ErrorResponseSerializer, MessageResponseSerializer, SubmissionSerializer
 from admin_panel.services.rbac_service import (
+    is_owner_or_curator,
     can_edit_curriculum,
     can_manage_user,
     filter_student_scoped_qs,
@@ -106,7 +107,7 @@ class WorkspaceGroupsView(APIView):
     @extend_schema(operation_id='workspace_groups_create', summary='Создать учебную группу (OWNER/CURATOR)', request=WorkspaceGroupSerializer, responses={201: WorkspaceGroupSerializer, 400: ErrorResponseSerializer, 403: ErrorResponseSerializer})
     @transaction.atomic
     def post(self, request):
-        if get_active_role(request.user) not in (RoleChoices.OWNER, RoleChoices.CURATOR):
+        if not is_owner_or_curator(request.user):
             return Response({'message': 'Curator or Owner required'}, status=403)
         ser = WorkspaceGroupSerializer(data=request.data)
         if not ser.is_valid():
@@ -139,7 +140,7 @@ class WorkspaceGroupDetailView(APIView):
             grp.is_active = data['is_active']
         grp.save()
         if data.get('assignUserId') or data.get('assignRole'):
-            if get_active_role(request.user) not in (RoleChoices.OWNER, RoleChoices.CURATOR):
+            if not is_owner_or_curator(request.user):
                 return Response({'message': 'Curator or Owner required to assign staff'}, status=403)
             if data.get('assignUserId'):
                 target = User.objects.filter(pk=data['assignUserId']).first()

@@ -1,6 +1,5 @@
 import base64
-from typing import Dict, List, Optional
-from admin_panel.achievement_icons import RAW_PRESET_ICONS
+from typing import Dict, Optional
 
 def to_data_uri(svg: str) -> str:
     b64 = base64.b64encode(svg.strip().encode("utf-8")).decode("ascii")

@@ -38,6 +38,7 @@ from admin_panel.services.assistant_service import ask_student_assistant
 from admin_panel.services.group_service import normalize_group_number
 from admin_panel.services.learning_service import visible_lessons
 from admin_panel.services.rbac_service import (
+    is_owner_or_curator,
     can_edit_curriculum,
     get_active_role,
     is_active_staff,
@@ -288,7 +289,7 @@ class ChatMessagesView(APIView):
             return Response({'message': err}, status=400)
         if not ChatParticipant.objects.filter(room_id=id, user=request.user).exists():
             return Response({'message': 'Forbidden'}, status=403)
-        msgs = ChatMessage.objects.filter(room_id=id).order_by('created_at')[:limit]
+        msgs = ChatMessage.objects.filter(room_id=id).select_related('sender').order_by('created_at')[:limit]
         return Response(ChatMessageSerializer(msgs, many=True).data)
 
     @extend_schema(operation_id='chat_messages_send', summary='Отправить сообщение в чат', request=ChatSendMessageSerializer, responses={201: ChatMessageSerializer, 403: ErrorResponseSerializer})
@@ -445,12 +446,12 @@ class ProfileDocumentsView(APIView):
         limit, err = bounded_limit(request, default=100)
         if err:
             return Response({'message': err}, status=400)
-        docs = StudentDocument.objects.filter(user=request.user)[:limit]
+        docs = StudentDocument.objects.filter(user=request.user).select_related('issued_by', 'media_asset')[:limit]
         return Response(StudentDocumentSerializer(docs, many=True).data)
 
     @extend_schema(operation_id='profile_documents_create', summary='Выдать документ/сертификат студенту (OWNER/CURATOR)', request=StudentDocumentSerializer, responses={201: StudentDocumentSerializer, 403: ErrorResponseSerializer})
     def post(self, request):
-        if get_active_role(request.user) not in (RoleChoices.OWNER, RoleChoices.CURATOR):
+        if not is_owner_or_curator(request.user):
             return Response({'message': 'Curator or Owner required'}, status=403)
         ser = StudentDocumentSerializer(data=request.data)
         if not ser.is_valid():
@@ -493,7 +494,7 @@ class ReferralsView(APIView):
         limit, err = bounded_limit(request, default=100)
         if err:
             return Response({'message': err}, status=400)
-        rewards = ReferralReward.objects.filter(referrer=request.user)[:limit]
+        rewards = ReferralReward.objects.filter(referrer=request.user).select_related('referred_user')[:limit]
         return Response({
             'referralCode': request.user.referral_code,
             'rewards': ReferralRewardSerializer(rewards, many=True).data,
@@ -536,7 +537,7 @@ class ReferralApproveView(APIView):
     @extend_schema(operation_id='referrals_approve', summary='Подтвердить реферальную награду (+1000 монет пригласившему)', request=None, responses={200: ReferralRewardSerializer, 403: ErrorResponseSerializer, 404: ErrorResponseSerializer, 409: ErrorResponseSerializer})
     @transaction.atomic
     def post(self, request, id: str):
-        if get_active_role(request.user) not in (RoleChoices.OWNER, RoleChoices.CURATOR):
+        if not is_owner_or_curator(request.user):
             return Response({'message': 'Curator or Owner required'}, status=403)
         rw = ReferralReward.objects.select_for_update().filter(pk=id).first()
         if not rw:
@@ -583,9 +584,9 @@ class FeedbackListView(APIView):
         if err:
             return Response({'message': err}, status=400)
         if get_active_role(request.user) in (RoleChoices.OWNER, RoleChoices.CURATOR):
-            qs = StudentFeedback.objects.all()
+            qs = StudentFeedback.objects.select_related('user').all()
         else:
-            qs = StudentFeedback.objects.filter(user=request.user)
+            qs = StudentFeedback.objects.select_related('user').filter(user=request.user)
         return Response(StudentFeedbackSerializer(qs[:limit], many=True).data)
 
     @extend_schema(operation_id='feedback_create', summary='Отправить жалобу, предложение или заявку в менторы', request=StudentFeedbackSerializer, responses={201: StudentFeedbackSerializer, 400: ErrorResponseSerializer})
@@ -609,7 +610,7 @@ class FeedbackDetailView(APIView):
 
     @extend_schema(operation_id='feedback_reply', summary='Ответить на обращение (OWNER/CURATOR)', request=FeedbackReplySerializer, responses={200: StudentFeedbackSerializer, 403: ErrorResponseSerializer, 404: ErrorResponseSerializer})
     def patch(self, request, id: str):
-        if get_active_role(request.user) not in (RoleChoices.OWNER, RoleChoices.CURATOR):
+        if not is_owner_or_curator(request.user):
             return Response({'message': 'Curator or Owner required'}, status=403)
         fb = StudentFeedback.objects.filter(pk=id).first()
         if not fb:

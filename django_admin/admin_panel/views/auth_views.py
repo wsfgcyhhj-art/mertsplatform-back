@@ -12,7 +12,6 @@ from admin_panel.throttles import AuthThrottle, RefreshAuthThrottle
 from admin_panel.security_logging import log_security_event
 from admin_panel.authentication import rotate_refresh, revoke_session
 from admin_panel.serializers import EmptyRequestSerializer
-import uuid
 from datetime import datetime, timezone as dt_timezone, timedelta
 from zoneinfo import ZoneInfo
 from django.utils import timezone

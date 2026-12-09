@@ -139,14 +139,24 @@ class MentorAccountView(APIView):
         if err:
             return Response({'message': err}, status=400)
         own = ensure_mentor_account(request.user)
-        txs = GeekCoinTransaction.objects.filter(mentor_account=own).order_by('-created_at')[:limit]
+        txs = (
+            GeekCoinTransaction.objects.filter(mentor_account=own)
+            .select_related('from_user', 'performed_by', 'help_request')
+            .order_by('-created_at')[:limit]
+        )
 
         sub_accounts = []
         role = get_active_role(request.user)
         if role in (RoleChoices.SENIOR_MENTOR, RoleChoices.CURATOR, RoleChoices.OWNER):
             mids = subordinate_mentor_ids(request.user)
-            for m in User.objects.filter(pk__in=mids).exclude(pk=request.user.pk):
-                sub_accounts.append(_serialize_account(ensure_mentor_account(m)))
+            sub_mentors = list(User.objects.filter(pk__in=mids).exclude(pk=request.user.pk))
+            existing_map = {
+                acc.mentor_id: acc
+                for acc in MentorAccount.objects.filter(mentor_id__in=[m.pk for m in sub_mentors]).select_related('mentor')
+            }
+            for m in sub_mentors:
+                acc = existing_map.get(m.pk) or ensure_mentor_account(m)
+                sub_accounts.append(_serialize_account(acc))
 
         return Response({
             'account': _serialize_account(own),

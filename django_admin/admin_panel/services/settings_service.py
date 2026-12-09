@@ -4,6 +4,7 @@ import re
 from html.parser import HTMLParser
 from typing import Any, Dict
 
+from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
@@ -15,6 +16,7 @@ _DB_UNAVAILABLE_ERRORS = (OperationalError, ProgrammingError, DatabaseOperationF
 logger = logging.getLogger('admin_panel.settings')
 
 SETTINGS_CACHE_KEY = 'platform_settings:all:v1'
+PUBLIC_SETTINGS_CACHE_KEY = 'platform_settings:public:v1'
 SYSTEM_CONFIG_CACHE_KEY = 'system_config:v3'
 SETTINGS_CACHE_TTL = 300
 
@@ -52,7 +54,7 @@ DEFAULT_SETTINGS = [
     },
     {
         'key': 'support_url',
-        'value': 'https://t.me/MertsPlatform_bot',
+        'value': getattr(settings, 'TELEGRAM_BOT_URL', 'https://t.me/MertsPlatform_bot'),
         'value_type': 'string',
         'category': 'branding',
         'is_public': True,
@@ -84,7 +86,11 @@ DEFAULT_SETTINGS = [
     },
     {
         'key': 'instruction_pdf_url',
-        'value': 'https://166.0.28.165.sslip.io/api/v1/media/instruction',
+        'value': (
+            f"{getattr(settings, 'BACKEND_PUBLIC_URL', '').rstrip('/')}/api/v1/media/instruction"
+            if getattr(settings, 'BACKEND_PUBLIC_URL', '')
+            else '/api/v1/media/instruction'
+        ),
         'value_type': 'string',
         'category': 'branding',
         'is_public': True,
@@ -537,6 +543,7 @@ def validate_setting_value(key: str, raw: str, value_type: str, *, is_public: bo
 
 def invalidate_settings_cache() -> None:
     cache_delete_safe(SETTINGS_CACHE_KEY)
+    cache_delete_safe(PUBLIC_SETTINGS_CACHE_KEY)
     cache_delete_safe(SYSTEM_CONFIG_CACHE_KEY)
     cache_delete_safe('default_achievements_seeded:v1')
 
@@ -613,8 +620,13 @@ def get_auth_vignette(screen: str) -> dict:
     }
 
 
-def get_public_settings() -> Dict[str, Any]:
-    all_values = get_all_settings()
+def get_public_settings(force_refresh: bool = False) -> Dict[str, Any]:
+    if not force_refresh:
+        cached = cache_get_safe(PUBLIC_SETTINGS_CACHE_KEY)
+        if cached is not None:
+            return cached
+
+    all_values = get_all_settings(force_refresh=force_refresh)
     result: Dict[str, Any] = {}
     try:
         from admin_panel.models import PlatformSetting
@@ -622,6 +634,7 @@ def get_public_settings() -> Dict[str, Any]:
             if is_sensitive_setting_key(row.key):
                 continue
             result[row.key] = parse_setting_value(row.value, row.value_type)
+        cache_set_safe(PUBLIC_SETTINGS_CACHE_KEY, result, SETTINGS_CACHE_TTL)
         return result
     except _DB_UNAVAILABLE_ERRORS:
         for item in DEFAULT_SETTINGS:

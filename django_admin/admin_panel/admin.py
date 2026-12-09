@@ -2698,6 +2698,7 @@ from .models import (
 @admin.register(StaffGroupAssignment)
 class StaffGroupAssignmentAdmin(ModelAdmin):
     list_display = ('user', 'group', 'role', 'created_at')
+    list_select_related = ('user', 'group')
     list_filter = ('role',)
 
     def has_view_permission(self, request, obj=None):
@@ -2713,6 +2714,7 @@ class StaffGroupAssignmentAdmin(ModelAdmin):
 @admin.register(MentorAccount)
 class MentorAccountAdmin(ModelAdmin):
     list_display = ('mentor', 'balance', 'total_earned', 'total_paid_out', 'qr_token')
+    list_select_related = ('mentor',)
     readonly_fields = ('id', 'qr_token', 'balance', 'total_earned', 'total_paid_out', 'created_at', 'updated_at')
 
     def has_view_permission(self, request, obj=None):
@@ -2731,6 +2733,7 @@ class MentorAccountAdmin(ModelAdmin):
 @admin.register(GeekCoinTransaction)
 class GeekCoinTransactionAdmin(ModelAdmin):
     list_display = ('tx_type', 'mentor_account', 'amount', 'year_month', 'created_at')
+    list_select_related = ('mentor_account', 'mentor_account__mentor', 'from_user', 'performed_by')
     list_filter = ('tx_type', 'year_month')
     readonly_fields = ('id', 'created_at')
 
@@ -2764,18 +2767,21 @@ class DiscountRegulationAdmin(ModelAdmin):
 @admin.register(ScheduleSession)
 class ScheduleSessionAdmin(ModelAdmin):
     list_display = ('title', 'group', 'month', 'lesson_number', 'starts_at', 'lesson_type')
+    list_select_related = ('group', 'lesson', 'created_by')
     list_filter = ('lesson_type', 'month')
 
 
 @admin.register(HelpRequest)
 class HelpRequestAdmin(ModelAdmin):
     list_display = ('title', 'student', 'mentor', 'status', 'reward_amount', 'created_at')
+    list_select_related = ('student', 'mentor', 'group')
     list_filter = ('status',)
 
 
 @admin.register(StudentDocument)
 class StudentDocumentAdmin(ModelAdmin):
     list_display = ('title', 'user', 'doc_type', 'created_at')
+    list_select_related = ('user', 'issued_by', 'media_asset')
     list_filter = ('doc_type',)
 
     def has_view_permission(self, request, obj=None):
@@ -2791,4 +2797,5 @@ class StudentDocumentAdmin(ModelAdmin):
 @admin.register(StudentFeedback)
 class StudentFeedbackAdmin(ModelAdmin):
     list_display = ('subject', 'user', 'category', 'status', 'created_at')
+    list_select_related = ('user',)
     list_filter = ('category', 'status')

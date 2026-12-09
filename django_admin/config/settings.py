@@ -43,6 +43,9 @@ RENDER_EXTERNAL_HOSTNAME = os.getenv('RENDER_EXTERNAL_HOSTNAME', '')
 if RENDER_EXTERNAL_HOSTNAME:
     ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173' if DEBUG or TESTING else '').rstrip('/')
+BACKEND_PUBLIC_URL = os.getenv('BACKEND_PUBLIC_URL', '').strip().rstrip('/')
+TELEGRAM_BOT_USERNAME = os.getenv('TELEGRAM_BOT_USERNAME', 'MertsPlatform_bot').strip().lstrip('@') or 'MertsPlatform_bot'
+TELEGRAM_BOT_URL = f'https://t.me/{TELEGRAM_BOT_USERNAME}'
 
 _raw_admin_path = os.getenv('ADMIN_URL_PATH', 'admin/').strip().strip('/')
 if not re.fullmatch(r'[A-Za-z0-9_-]{3,64}', _raw_admin_path):

@@ -16,7 +16,7 @@ from admin_panel.models import (
     User,
 )
 from admin_panel.serializers import ErrorResponseSerializer, MessageResponseSerializer
-from admin_panel.services.rbac_service import can_access_student, get_active_role, is_active_staff
+from admin_panel.services.rbac_service import can_access_student, get_active_role, is_active_staff, is_owner_or_curator
 from admin_panel.services.tabel_service import compute_student_tabel, ensure_default_discount_regulations
 
 
@@ -206,7 +206,7 @@ class DiscountRegulationListView(APIView):
 
     @extend_schema(operation_id='discount_regulation_create', summary='Добавить правило скидки (OWNER/CURATOR)', request=DiscountRegulationSerializer, responses={201: DiscountRegulationSerializer, 400: ErrorResponseSerializer, 403: ErrorResponseSerializer})
     def post(self, request):
-        if get_active_role(request.user) not in (RoleChoices.OWNER, RoleChoices.CURATOR):
+        if not is_owner_or_curator(request.user):
             return Response({'message': 'Curator or Owner required'}, status=403)
         ser = DiscountRegulationSerializer(data=request.data)
         if not ser.is_valid():
@@ -221,7 +221,7 @@ class DiscountRegulationDetailView(APIView):
 
     @extend_schema(operation_id='discount_regulation_update', summary='Обновить правило скидки (OWNER/CURATOR)', request=DiscountRegulationSerializer, responses={200: DiscountRegulationSerializer, 403: ErrorResponseSerializer, 404: ErrorResponseSerializer})
     def patch(self, request, id: str):
-        if get_active_role(request.user) not in (RoleChoices.OWNER, RoleChoices.CURATOR):
+        if not is_owner_or_curator(request.user):
             return Response({'message': 'Curator or Owner required'}, status=403)
         rule = DiscountRegulation.objects.filter(id=id).first()
         if not rule:
@@ -234,7 +234,7 @@ class DiscountRegulationDetailView(APIView):
 
     @extend_schema(operation_id='discount_regulation_delete', summary='Удалить правило скидки (OWNER/CURATOR)', responses={200: MessageResponseSerializer, 403: ErrorResponseSerializer, 404: ErrorResponseSerializer})
     def delete(self, request, id: str):
-        if get_active_role(request.user) not in (RoleChoices.OWNER, RoleChoices.CURATOR):
+        if not is_owner_or_curator(request.user):
             return Response({'message': 'Curator or Owner required'}, status=403)
         rule = DiscountRegulation.objects.filter(id=id).first()
         if not rule:

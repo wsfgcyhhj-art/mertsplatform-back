@@ -26,3 +26,9 @@ def is_admin_owner(user):
 class IsOwner(BasePermission):
     def has_permission(self, request, view):
         return is_owner(request.user) or (not hasattr(request.user, "role") and is_admin_owner(request.user))
+
+
+class IsOwnerOrCurator(BasePermission):
+    def has_permission(self, request, view):
+        from admin_panel.services.rbac_service import is_owner_or_curator
+        return is_owner_or_curator(request.user)

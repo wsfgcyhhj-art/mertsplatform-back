@@ -1,8 +1,6 @@
 import re
-import uuid
 import logging
 from typing import List, Tuple, Optional
-from django.db import transaction
 from django.db.models import Value
 from django.db.models.functions import Lower, Replace
 
