@@ -33,7 +33,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.http import HttpResponseRedirect
 from django.templatetags.static import static
-from django.urls import path
+from django.urls import include, path
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularSwaggerView,
@@ -95,6 +95,7 @@ urlpatterns = [
     path('api/v1/auth/reset-password', PasswordResetView.as_view()),
     # Static & Admin
     path('favicon.ico', favicon_redirect, name='favicon'),
+    path(f'{settings.ADMIN_URL_PATH}i18n/', include('django.conf.urls.i18n')),
     path(f'{settings.ADMIN_URL_PATH}burnout-nudge/<str:user_id>/', admin.site.admin_view(burnout_nudge_view), name='admin_burnout_nudge'),
     path(settings.ADMIN_URL_PATH, admin.site.urls),
 

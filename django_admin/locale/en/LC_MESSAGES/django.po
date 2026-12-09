@@ -1,0 +1,1352 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: MertsPlatform Admin\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "AI-разбор кода"
+msgstr "AI Code Review"
+
+msgid "ID владельца (User ID)"
+msgstr "Owner ID (User ID)"
+
+msgid "ID сообщения ментора в TG"
+msgstr "Mentor TG Message ID"
+
+msgid "ID транзакции"
+msgstr "Transaction ID"
+
+msgid "ID чата Telegram"
+msgstr "Telegram Chat ID"
+
+msgid "JPEG, PNG или WebP до 10 МБ. Вписывается в 900×1200 без обрезки и увеличения."
+msgstr "JPEG, PNG or WebP up to 10 MB. Fits within 900×1200 without cropping or upscaling."
+
+msgid "JSON-массив названий групп. Пустой массив открывает хакатон всем."
+msgstr "JSON array of group names. Empty array opens the hackathon to everyone."
+
+msgid "MIME-тип"
+msgstr "MIME Type"
+
+msgid "MP4 или WebM, до 20 МБ."
+msgstr "MP4 or WebM, up to 20 MB."
+
+msgid "MertsPlatform — Управление платформой"
+msgstr "MertsPlatform — Platform Management"
+
+msgid "PDF-инструкция (MertsPlatform_Instruction.pdf)"
+msgstr "PDF Guide (MertsPlatform_Instruction.pdf)"
+
+msgid "PDF-инструкция ещё не загружена."
+msgstr "PDF guide has not been uploaded yet."
+
+msgid "QR-токен ментора"
+msgstr "Mentor QR Token"
+
+msgid "QR-токен посещаемости"
+msgstr "Attendance QR Token"
+
+msgid "Telegram и бот"
+msgstr "Telegram & Bot"
+
+msgid "Telegram и шаблоны"
+msgstr "Telegram & Templates"
+
+msgid "Telegram код привязки"
+msgstr "Telegram Link Code"
+
+msgid "URL аватара"
+msgstr "Avatar URL"
+
+msgid "URL баннера"
+msgstr "Banner URL"
+
+msgid "URL изображения"
+msgstr "Image URL"
+
+msgid "Администратор"
+msgstr "Administrator"
+
+msgid "Администратор (legacy OWNER)"
+msgstr "Administrator (legacy OWNER)"
+
+msgid "Академия и Поддержка"
+msgstr "Academy & Support"
+
+msgid "Активен"
+msgstr "Active"
+
+msgid "Активировать выбранные группы"
+msgstr "Activate selected groups"
+
+msgid "Активна"
+msgstr "Active"
+
+msgid "Активная рамка аватара"
+msgstr "Active Avatar Frame"
+
+msgid "Активная роль в интерфейсе"
+msgstr "Active UI Role"
+
+msgid "Активно"
+msgstr "Active"
+
+msgid "Активность X дней подряд / стрик (STREAK_DAYS)"
+msgstr "Active X days in a row / Streak (STREAK_DAYS)"
+
+msgid "Активные студенты со сбитым стриком или без сдач/активности более 4 дней"
+msgstr "Active students with a broken streak or no submissions/activity for over 4 days"
+
+msgid "Активный файл в БД:"
+msgstr "Active file in DB:"
+
+msgid "Архив рейтинга месяца"
+msgstr "Monthly Rating Archive"
+
+msgid "Архив рейтинга по месяцам"
+msgstr "Monthly Rating Archive"
+
+msgid "Архивировать выбранные группы"
+msgstr "Archive selected groups"
+
+msgid "Архивы рейтинга по месяцам"
+msgstr "Monthly Rating Archives"
+
+msgid "Аудитория"
+msgstr "Room"
+
+msgid "Ачивка"
+msgstr "Achievement"
+
+msgid "Балл"
+msgstr "Score"
+
+msgid "Баллы"
+msgstr "Points"
+
+msgid "Баллы (SCORES)"
+msgstr "Points (SCORES)"
+
+msgid "Баллы StandUp"
+msgstr "StandUp Points"
+
+msgid "Баллы рейтинга"
+msgstr "Rating Points"
+
+msgid "Без подписи автора. Пустое поле заменяется дефолтной цитатой."
+msgstr "Without author signature. Empty field falls back to the default quote."
+
+msgid "Без риска выгорания"
+msgstr "No burnout risk"
+
+msgid "Бинарные данные (WebP / SVG)"
+msgstr "Binary Data (WebP / SVG)"
+
+msgid "Бонус (BONUS)"
+msgstr "Bonus (BONUS)"
+
+msgid "Бонус / штраф"
+msgstr "Bonus / Penalty"
+
+msgid "Бонусное задание"
+msgstr "Bonus Task"
+
+msgid "Бонусы и штрафы"
+msgstr "Bonuses & Penalties"
+
+msgid "Бонусы и штрафы студента"
+msgstr "Student Bonuses & Penalties"
+
+msgid "Бот не привязан"
+msgstr "Bot not linked"
+
+msgid "Брендинг и ссылки"
+msgstr "Branding & Links"
+
+msgid "Бустеры дедлайна (+24ч)"
+msgstr "Deadline Boosters (+24h)"
+
+msgid "Была на доработке"
+msgstr "Was in Revision"
+
+msgid "В зоне риска (4+ дней / сбит стрик)"
+msgstr "At risk (4+ days / broken streak)"
+
+msgid "В зоне риска:"
+msgstr "At risk:"
+
+msgid "В работе"
+msgstr "In Progress"
+
+msgid "Ветка навыков"
+msgstr "Skill Branch"
+
+msgid "Видеоурок"
+msgstr "Video Lesson"
+
+msgid "Видеоуроки"
+msgstr "Video Lessons"
+
+msgid "Видеоуроков"
+msgstr "Video Lessons"
+
+msgid "Виньетка входа / регистрации"
+msgstr "Login / Registration Vignette"
+
+msgid "Виньетки (Вход / Регистрация)"
+msgstr "Vignettes (Login / Registration)"
+
+msgid "Вознаграждение (GeekCoins)"
+msgstr "Reward (GeekCoins)"
+
+msgid "Время отправки решения"
+msgstr "Submission Time"
+
+msgid "Всего выплачено"
+msgstr "Total Paid Out"
+
+msgid "Всего начислено"
+msgstr "Total Earned"
+
+msgid "Вход"
+msgstr "Login"
+
+msgid "Выберите встроенную SVG-иконку из каталога платформы."
+msgstr "Choose a built-in SVG icon from the platform catalog."
+
+msgid "Выберите группу для видеоурока или оставьте пустым для всех групп месяца."
+msgstr "Select a group for the video lesson or leave empty for all groups in the month."
+
+msgid "Выберите группу для персонального ДЗ или оставьте пустым для всех групп месяца."
+msgstr "Select a group for the personal task or leave empty for all groups in the month."
+
+msgid "Выберите группу для студента. Месяц будет определен автоматически."
+msgstr "Select a group for the student. The month will be set automatically."
+
+msgid "Выбрано объектов:"
+msgstr "Selected items:"
+
+msgid "Выбрано студентов:"
+msgstr "Selected students:"
+
+msgid "Выдал"
+msgstr "Issued By"
+
+msgid "Выдан"
+msgstr "Issued"
+
+msgid "Выданная ачивка"
+msgstr "Awarded Achievement"
+
+msgid "Выданные ачивки"
+msgstr "Awarded Achievements"
+
+msgid "Выплата (PAYOUT)"
+msgstr "Payout (PAYOUT)"
+
+msgid "Выполнил"
+msgstr "Performed By"
+
+msgid "Геймификация и обучение"
+msgstr "Gamification & Learning"
+
+msgid "Голосовой фидбек (file_id / URL)"
+msgstr "Voice Feedback (file_id / URL)"
+
+msgid "Готовая иконка (пресет)"
+msgstr "Preset Icon"
+
+msgid "Группа"
+msgstr "Group"
+
+msgid "Группы"
+msgstr "Groups"
+
+msgid "Данные сообщения"
+msgstr "Message Payload"
+
+msgid "Дата AI-разбора"
+msgstr "AI Review Date"
+
+msgid "Дата архивации"
+msgstr "Archived At"
+
+msgid "Дата загрузки"
+msgstr "Uploaded At"
+
+msgid "Дата заказа"
+msgstr "Order Date"
+
+msgid "Дата награждения"
+msgstr "Awarded At"
+
+msgid "Дата назначения"
+msgstr "Assigned At"
+
+msgid "Дата начисления"
+msgstr "Credited At"
+
+msgid "Дата обновления"
+msgstr "Updated At"
+
+msgid "Дата обработки"
+msgstr "Processed At"
+
+msgid "Дата отправки"
+msgstr "Submitted At"
+
+msgid "Дата применения"
+msgstr "Applied At"
+
+msgid "Дата проверки"
+msgstr "Reviewed At"
+
+msgid "Дата создания"
+msgstr "Created At"
+
+msgid "Даты"
+msgstr "Dates"
+
+msgid "Дедлайн"
+msgstr "Deadline"
+
+msgid "Дедлайн сдачи"
+msgstr "Submission Deadline"
+
+msgid "Действие"
+msgstr "Action"
+
+msgid "Действия"
+msgstr "Actions"
+
+msgid "Деплой"
+msgstr "Deployment URL"
+
+msgid "Для группы студента пока нет уроков."
+msgstr "There are no lessons for the student's group yet."
+
+msgid "Дней без сдач"
+msgstr "Days Without Submissions"
+
+msgid "До 512 КБ; сжимается в WebP и сохраняется в PostgreSQL (SVG доступен только через готовые пресеты)."
+msgstr "Up to 512 KB; compressed to WebP and stored in PostgreSQL (SVG is only available via presets)."
+
+msgid "Договор / Оферта"
+msgstr "Contract / Offer"
+
+msgid "Документ студента"
+msgstr "Student Document"
+
+msgid "Документы студентов"
+msgstr "Student Documents"
+
+msgid "Домашки (TASKS)"
+msgstr "Homework (TASKS)"
+
+msgid "Достижение"
+msgstr "Achievement"
+
+msgid "Достижение (Ачивка)"
+msgstr "Achievement"
+
+msgid "Доступ и пароль"
+msgstr "Access & Password"
+
+msgid "Доступ к платформе"
+msgstr "Platform Access"
+
+msgid "Доступно с"
+msgstr "Available At"
+
+msgid "Доступные монеты"
+msgstr "Available Coins"
+
+msgid "Другой документ"
+msgstr "Other Document"
+
+msgid "Жалоба"
+msgstr "Complaint"
+
+msgid "Живой проект"
+msgstr "Live Project"
+
+msgid "Завершён"
+msgstr "Finished"
+
+msgid "Заголовок"
+msgstr "Title"
+
+msgid "Загрузить"
+msgstr "Upload"
+
+msgid "Загрузить PDF"
+msgstr "Upload PDF"
+
+msgid "Загрузить изображение товара"
+msgstr "Upload Product Image"
+
+msgid "Загрузить свою иконку (PNG / WebP / JPG / GIF)"
+msgstr "Upload Custom Icon (PNG / WebP / JPG / GIF)"
+
+msgid "Загрузить фоновое видео"
+msgstr "Upload Background Video"
+
+msgid "Задание"
+msgstr "Task"
+
+msgid "Заданий"
+msgstr "Tasks"
+
+msgid "Заказ мерча"
+msgstr "Merch Order"
+
+msgid "Заказы мерча"
+msgstr "Merch Orders"
+
+msgid "Закрыто"
+msgstr "Closed"
+
+msgid "Заморозки стрика"
+msgstr "Streak Freezes"
+
+msgid "Занятие расписания"
+msgstr "Schedule Session"
+
+msgid "Запрос помощи"
+msgstr "Help Request"
+
+msgid "Запросы помощи"
+msgstr "Help Requests"
+
+msgid "Заявка в менторы/преподаватели"
+msgstr "Mentor / Teacher Application"
+
+msgid "Значение"
+msgstr "Value"
+
+msgid "Значок навыка"
+msgstr "Skill Badge"
+
+msgid "Идёт"
+msgstr "Active"
+
+msgid "Изменение баллов (+/-)"
+msgstr "Score Delta (+/-)"
+
+msgid "Иконка"
+msgstr "Icon"
+
+msgid "Иконка (URL / Data URI)"
+msgstr "Icon (URL / Data URI)"
+
+msgid "Иконка ачивки"
+msgstr "Achievement Icon"
+
+msgid "Имя"
+msgstr "Name"
+
+msgid "Использовано переводов"
+msgstr "Transfers Used"
+
+msgid "Используется встроенный дефолтный файл"
+msgstr "Using built-in default file"
+
+msgid "Итоговое место"
+msgstr "Final Place"
+
+msgid "Итоговый балл"
+msgstr "Final Score"
+
+msgid "Капитан"
+msgstr "Captain"
+
+msgid "Карта навыков / Skill Tree"
+msgstr "Skill Map / Skill Tree"
+
+msgid "Карта навыков студента"
+msgstr "Student Skill Map"
+
+msgid "Карточка виньетки"
+msgstr "Vignette Card"
+
+msgid "Каталог ачивок"
+msgstr "Achievements Catalog"
+
+msgid "Категория"
+msgstr "Category"
+
+msgid "Ключ"
+msgstr "Key"
+
+msgid "Ключ дедупликации"
+msgstr "Dedupe Key"
+
+msgid "Ключ идемпотентности"
+msgstr "Idempotency Key"
+
+msgid "Кнопки применяют статус сразу. Пересчёт возвращает автоматический прогресс по урокам и заданиям."
+msgstr "Buttons apply status immediately. Recalculate restores automatic progress from lessons and tasks."
+
+msgid "Код ачивки"
+msgstr "Achievement Code"
+
+msgid "Команда"
+msgstr "Team"
+
+msgid "Команда хакатона"
+msgstr "Hackathon Team"
+
+msgid "Команды"
+msgstr "Teams"
+
+msgid "Команды хакатонов"
+msgstr "Hackathon Teams"
+
+msgid "Комментарий"
+msgstr "Comment"
+
+msgid "Комментарий ментора"
+msgstr "Mentor Comment"
+
+msgid "Комментарий ревьюера"
+msgstr "Reviewer Comment"
+
+msgid "Комментарий студента"
+msgstr "Student Comment"
+
+msgid "Конспект и ключевые тезисы урока"
+msgstr "Lesson Summary & Key Takeaways"
+
+msgid "Контрольная №"
+msgstr "Control Work #"
+
+msgid "Корректировка баллов"
+msgstr "Score Adjustment"
+
+msgid "Критерий получения (текст для студента)"
+msgstr "Unlock Criteria (Student Text)"
+
+msgid "Купон продления дедлайна (DEADLINE_EXTEND)"
+msgstr "Deadline Extension Coupon (DEADLINE_EXTEND)"
+
+msgid "Куратор (CURATOR)"
+msgstr "Curator (CURATOR)"
+
+msgid "Лимит переводов"
+msgstr "Transfer Limit"
+
+msgid "Лицевой счёт ментора"
+msgstr "Mentor Account"
+
+msgid "Лицевые счета менторов"
+msgstr "Mentor Accounts"
+
+msgid "Логин"
+msgstr "Login"
+
+msgid "Магазин мерча"
+msgstr "Merch Shop"
+
+msgid "Магазин мерча (Товары)"
+msgstr "Merch Shop (Products)"
+
+msgid "Макс. балл"
+msgstr "Max Score"
+
+msgid "Макс. баллы за ДЗ"
+msgstr "Max HW Points"
+
+msgid "Макс. баллы за контрольные"
+msgstr "Max Control Work Points"
+
+msgid "Медиа-ассет (PostgreSQL)"
+msgstr "Media Asset (PostgreSQL)"
+
+msgid "Медиа-ассеты (PostgreSQL)"
+msgstr "Media Assets (PostgreSQL)"
+
+msgid "Медиа-файл"
+msgstr "Media File"
+
+msgid "Медиа-хранилище (PostgreSQL)"
+msgstr "Media Storage (PostgreSQL)"
+
+msgid "Ментор"
+msgstr "Mentor"
+
+msgid "Ментор (MENTOR)"
+msgstr "Mentor (MENTOR)"
+
+msgid "Место"
+msgstr "Place"
+
+msgid "Месяц"
+msgstr "Month"
+
+msgid "Месяц (YYYY-MM)"
+msgstr "Month (YYYY-MM)"
+
+msgid "Месяц обучения"
+msgstr "Study Month"
+
+msgid "Метаданные"
+msgstr "Metadata"
+
+msgid "Мин. баллы за ДЗ"
+msgstr "Min HW Points"
+
+msgid "Мин. баллы за контрольные"
+msgstr "Min Control Work Points"
+
+msgid "Мин. кол-во посещений"
+msgstr "Min Attendance Count"
+
+msgid "Многострочный текст (text)"
+msgstr "Multiline Text (text)"
+
+msgid "Монеты за 1 место"
+msgstr "1st Place Coins"
+
+msgid "Монеты за 2 место"
+msgstr "2nd Place Coins"
+
+msgid "Монеты за 3 место"
+msgstr "3rd Place Coins"
+
+msgid "На доработке (REVISION)"
+msgstr "Revision Needed (REVISION)"
+
+msgid "На проверке (IN_REVIEW)"
+msgstr "In Review (IN_REVIEW)"
+
+msgid "На судействе"
+msgstr "Judging"
+
+msgid "Набрать X суммарных баллов (TOTAL_SCORE)"
+msgstr "Reach X Total Points (TOTAL_SCORE)"
+
+msgid "Награда"
+msgstr "Reward"
+
+msgid "Назад"
+msgstr "Back"
+
+msgid "Название"
+msgstr "Title"
+
+msgid "Название группы"
+msgstr "Group Name"
+
+msgid "Название задания"
+msgstr "Task Title"
+
+msgid "Название занятия"
+msgstr "Session Title"
+
+msgid "Название команды"
+msgstr "Team Name"
+
+msgid "Название урока"
+msgstr "Lesson Title"
+
+msgid "Назначение сотрудника на группу"
+msgstr "Staff Group Assignment"
+
+msgid "Назначения на группы"
+msgstr "Group Assignments"
+
+msgid "Назначения сотрудников на группы"
+msgstr "Staff Group Assignments"
+
+msgid "Назначенные роли"
+msgstr "Assigned Roles"
+
+msgid "Например: Привет! Напоминаем про дедлайн домашнего задания сегодня в 23:59."
+msgstr "Example: Hi! Friendly reminder about today's homework deadline at 23:59."
+
+msgid "Настройка платформы"
+msgstr "Platform Setting"
+
+msgid "Настройки для бота Telegraf. Числовой Chat ID используется для роутинга карточек сдачи ДЗ менторам и отправки уведомлений."
+msgstr "Telegraf bot settings. Numeric Chat ID is used to route homework cards to mentors and send notifications."
+
+msgid "Настройки платформы"
+msgstr "Platform Settings"
+
+msgid "Настройте правило автоматического награждения студентов. Бэкенд проверяет все активные правила при проверке ДЗ, изменении баллов и регистрации."
+msgstr "Configure an automatic student reward rule. The backend checks all active rules on homework review, score changes, and registration."
+
+msgid "Начало"
+msgstr "Start"
+
+msgid "Начало занятия"
+msgstr "Session Start"
+
+msgid "Начислить баллы"
+msgstr "Award Points"
+
+msgid "Начислить бонусные баллы выбранным студентам"
+msgstr "Award bonus points to selected students"
+
+msgid "Новое"
+msgstr "New"
+
+msgid "Новый пароль"
+msgstr "New Password"
+
+msgid "Номер группы"
+msgstr "Group Number"
+
+msgid "Номер урока"
+msgstr "Lesson Number"
+
+msgid "Номинал перевода"
+msgstr "Transfer Amount"
+
+msgid "Оба экрана"
+msgstr "Both Screens"
+
+msgid "Обновлено"
+msgstr "Updated At"
+
+msgid "Обработал"
+msgstr "Processed By"
+
+msgid "Обратная связь"
+msgstr "Feedback"
+
+msgid "Обратная связь студентов"
+msgstr "Student Feedback"
+
+msgid "Обучение и менторство"
+msgstr "Learning & Mentoring"
+
+msgid "Общие (general)"
+msgstr "General (general)"
+
+msgid "Ожидает"
+msgstr "Pending"
+
+msgid "Ожидает подтверждения"
+msgstr "Pending Approval"
+
+msgid "Окончание занятия"
+msgstr "Session End"
+
+msgid "Онлайн"
+msgstr "Online"
+
+msgid "Описание"
+msgstr "Description"
+
+msgid "Описание задания"
+msgstr "Task Description"
+
+msgid "Описание проблемы"
+msgstr "Problem Description"
+
+msgid "Описание решения"
+msgstr "Solution Description"
+
+msgid "Основная информация"
+msgstr "Basic Information"
+
+msgid "Особые (SPECIAL)"
+msgstr "Special (SPECIAL)"
+
+msgid "Оставьте пустым (или укажите ALL) для всех групп месяца или выберите конкретную группу"
+msgstr "Leave empty (or enter ALL) for all groups in the month, or select a specific group"
+
+msgid "Оставьте пустым, чтобы не менять пароль. Пароль автоматически хешируется."
+msgstr "Leave empty to keep the current password. Passwords are automatically hashed."
+
+msgid "Остаток"
+msgstr "Stock"
+
+msgid "Ответ сотрудника"
+msgstr "Staff Reply"
+
+msgid "Отклонён"
+msgstr "Rejected"
+
+msgid "Открыт"
+msgstr "Open"
+
+msgid "Отлично! Все активные студенты сдают домашние задания по графику и держат стрик."
+msgstr "Great! All active students submit homework on schedule and maintain their streak."
+
+msgid "Отмена"
+msgstr "Cancel"
+
+msgid "Отменён"
+msgstr "Cancelled"
+
+msgid "Отправитель"
+msgstr "Sender"
+
+msgid "Отправить в Telegram"
+msgstr "Send to Telegram"
+
+msgid "Отправить пинок в Telegram"
+msgstr "Send Nudge in Telegram"
+
+msgid "Отправлено (SENT)"
+msgstr "Submitted (SENT)"
+
+msgid "Оформление профиля"
+msgstr "Profile Styling"
+
+msgid "Оффлайн"
+msgstr "Offline"
+
+msgid "Оффлайн (1)"
+msgstr "Offline (1)"
+
+msgid "Оценивается баллами"
+msgstr "Graded"
+
+msgid "Оценка"
+msgstr "Grade"
+
+msgid "Очередь Telegram"
+msgstr "Telegram Outbox"
+
+msgid "Очки за ачивку (+pts)"
+msgstr "Achievement Points (+pts)"
+
+msgid "Перевод от ученика (TRANSFER_IN)"
+msgstr "Student Transfer (TRANSFER_IN)"
+
+msgid "Пересчитать"
+msgstr "Recalculate"
+
+msgid "Пересчитать всю карту"
+msgstr "Recalculate Full Map"
+
+msgid "Персональный ментор"
+msgstr "Personal Mentor"
+
+msgid "Подвести итоги, определить ТОП-3 и начислить призовые монеты"
+msgstr "Finalize results, determine TOP-3, and award prize coins"
+
+msgid "Подключённых получателей Telegram:"
+msgstr "Connected Telegram recipients:"
+
+msgid "Подтверждён"
+msgstr "Approved"
+
+msgid "Получили"
+msgstr "Awarded To"
+
+msgid "Пользователи"
+msgstr "Users"
+
+msgid "Пользователь"
+msgstr "User"
+
+msgid "Попытка (версия)"
+msgstr "Attempt (Version)"
+
+msgid "Попытки"
+msgstr "Attempts"
+
+msgid "Порог скидки"
+msgstr "Discount Tier"
+
+msgid "Порог срабатывания (X)"
+msgstr "Trigger Threshold (X)"
+
+msgid "Порядок"
+msgstr "Order"
+
+msgid "Последняя активность"
+msgstr "Last Activity"
+
+msgid "Последняя ошибка"
+msgstr "Last Error"
+
+msgid "Правило выдачи и баллы"
+msgstr "Award Rule & Points"
+
+msgid "Превью"
+msgstr "Preview"
+
+msgid "Предложение"
+msgstr "Suggestion"
+
+msgid "Предпросмотр иконки"
+msgstr "Icon Preview"
+
+msgid "Предстоящий"
+msgstr "Upcoming"
+
+msgid "При регистрации / первом входе (ON_REGISTER)"
+msgstr "On Registration / First Login (ON_REGISTER)"
+
+msgid "Пригласил"
+msgstr "Invited By"
+
+msgid "Принудительно открыть узел"
+msgstr "Force Unlock Node"
+
+msgid "Принято (ACCEPTED)"
+msgstr "Accepted (ACCEPTED)"
+
+msgid "Принято задач"
+msgstr "Accepted Tasks"
+
+msgid "Причина"
+msgstr "Reason"
+
+msgid "Проверка ДЗ"
+msgstr "Homework Review"
+
+msgid "Проверяющий"
+msgstr "Reviewer"
+
+msgid "Продление дедлайна"
+msgstr "Deadline Extension"
+
+msgid "Продления дедлайнов"
+msgstr "Deadline Extensions"
+
+msgid "Продлено до"
+msgstr "Extended Until"
+
+msgid "Пройдено"
+msgstr "Completed"
+
+msgid "Пропуск (0)"
+msgstr "Absent (0)"
+
+msgid "Публичная (отдаётся в API)"
+msgstr "Public (exposed in API)"
+
+msgid "Публичное портфолио"
+msgstr "Public Portfolio"
+
+msgid "Работа хакатона"
+msgstr "Hackathon Submission"
+
+msgid "Работы хакатонов"
+msgstr "Hackathon Submissions"
+
+msgid "Радар отстающих (риск выгорания)"
+msgstr "Burnout Radar (At-Risk Students)"
+
+msgid "Разблокированные достижения"
+msgstr "Unlocked Achievements"
+
+msgid "Разблокированные рамки"
+msgstr "Unlocked Frames"
+
+msgid "Размер"
+msgstr "Size"
+
+msgid "Размер (байт)"
+msgstr "Size (bytes)"
+
+msgid "Рамка аватара (AVATAR_FRAME)"
+msgstr "Avatar Frame (AVATAR_FRAME)"
+
+msgid "Расписание занятий"
+msgstr "Class Schedule"
+
+msgid "Рассмотрено"
+msgstr "Reviewed"
+
+msgid "Регистрация"
+msgstr "Registration"
+
+msgid "Регистрация и доступы"
+msgstr "Registration & Access"
+
+msgid "Регламент скидок"
+msgstr "Discount Regulation"
+
+msgid "Реферальный код"
+msgstr "Referral Code"
+
+msgid "Решено"
+msgstr "Resolved At"
+
+msgid "Решён"
+msgstr "Resolved"
+
+msgid "Риск выгорания (4+ дней без сдач)"
+msgstr "Burnout Risk (4+ days without submissions)"
+
+msgid "Роль"
+msgstr "Role"
+
+msgid "Роль в группе"
+msgstr "Group Role"
+
+msgid "Руководитель (OWNER)"
+msgstr "Owner (OWNER)"
+
+msgid "Ручная выдача (MANUAL)"
+msgstr "Manual Award (MANUAL)"
+
+msgid "Сдать X бонусных заданий (BONUS_TASKS)"
+msgstr "Complete X Bonus Tasks (BONUS_TASKS)"
+
+msgid "Сдать X заданий на макс. балл (PERFECT_SCORE)"
+msgstr "Complete X Tasks with Max Score (PERFECT_SCORE)"
+
+msgid "Сдать X заданий после доработки (REVISION_ACCEPTED)"
+msgstr "Complete X Tasks After Revision (REVISION_ACCEPTED)"
+
+msgid "Сдать X заданий с 1-й попытки (FIRST_TRY_ACCEPTED)"
+msgstr "Complete X Tasks on First Try (FIRST_TRY_ACCEPTED)"
+
+msgid "Сдать X принятых заданий (ACCEPTED_TASKS)"
+msgstr "Complete X Accepted Tasks (ACCEPTED_TASKS)"
+
+msgid "Сдача ДЗ"
+msgstr "Homework Submission"
+
+msgid "Сдача и оценка"
+msgstr "Submission & Grade"
+
+msgid "Секретная пасхалка (EASTER_EGG)"
+msgstr "Secret Easter Egg (EASTER_EGG)"
+
+msgid "Секретные (SECRET)"
+msgstr "Secret (SECRET)"
+
+msgid "Сертификат"
+msgstr "Certificate"
+
+msgid "Сессии пользователей"
+msgstr "User Sessions"
+
+msgid "Сессия пользователя"
+msgstr "User Session"
+
+msgid "Система и Настройки"
+msgstr "System & Settings"
+
+msgid "Системная информация"
+msgstr "System Information"
+
+msgid "Системные даты"
+msgstr "System Dates"
+
+msgid "Скачать текущую инструкцию"
+msgstr "Download current guide"
+
+msgid "Смена пароля отзывает активные сессии и ссылки восстановления."
+msgstr "Changing the password revokes active sessions and reset links."
+
+msgid "Создал"
+msgstr "Created By"
+
+msgid "Создано"
+msgstr "Created At"
+
+msgid "Сообщение"
+msgstr "Message"
+
+msgid "Сообщение Telegram"
+msgstr "Telegram Message"
+
+msgid "Списано баллов"
+msgstr "Points Spent"
+
+msgid "Срок действия"
+msgstr "Expires At"
+
+msgid "Срок действия QR"
+msgstr "QR Expires At"
+
+msgid "Ссылка на GitHub"
+msgstr "GitHub URL"
+
+msgid "Ссылка на видео"
+msgstr "Video URL"
+
+msgid "Ссылка на материалы"
+msgstr "Materials URL"
+
+msgid "Ссылка на пример"
+msgstr "Example URL"
+
+msgid "Ссылка на стрим"
+msgstr "Stream URL"
+
+msgid "Ссылка на файл"
+msgstr "File URL"
+
+msgid "Старт (START)"
+msgstr "Start (START)"
+
+msgid "Старший ментор"
+msgstr "Senior Mentor"
+
+msgid "Старший ментор (SENIOR_MENTOR)"
+msgstr "Senior Mentor (SENIOR_MENTOR)"
+
+msgid "Статус"
+msgstr "Status"
+
+msgid "Стрик (STREAK)"
+msgstr "Streak (STREAK)"
+
+msgid "Стрик (дней)"
+msgstr "Streak (days)"
+
+msgid "Строка (string)"
+msgstr "String (string)"
+
+msgid "Студент"
+msgstr "Student"
+
+msgid "Студентов"
+msgstr "Students"
+
+msgid "Студенты и Геймификация"
+msgstr "Students & Gamification"
+
+msgid "Студенты этой группы"
+msgstr "Students in this Group"
+
+msgid "Судейство"
+msgstr "Judging"
+
+msgid "Сумма (GeekCoins)"
+msgstr "Amount (GeekCoins)"
+
+msgid "Сумма скидки (сом)"
+msgstr "Discount Amount (KGS)"
+
+msgid "Счёт ментора"
+msgstr "Mentor Account"
+
+msgid "ТЗ кейса"
+msgstr "Case Brief"
+
+msgid "Текст сообщения (поддерживается Telegram HTML)"
+msgstr "Message text (Telegram HTML supported)"
+
+msgid "Текущий"
+msgstr "Current"
+
+msgid "Текущий баланс (GeekCoins)"
+msgstr "Current Balance (GeekCoins)"
+
+msgid "Текущий месяц"
+msgstr "Current Month"
+
+msgid "Текущий статус"
+msgstr "Current Status"
+
+msgid "Текущий стрик"
+msgstr "Current Streak"
+
+msgid "Тема"
+msgstr "Subject"
+
+msgid "Тема (стек)"
+msgstr "Topic (Stack)"
+
+msgid "Тема вопроса"
+msgstr "Question Subject"
+
+msgid "Тип"
+msgstr "Type"
+
+msgid "Тип документа"
+msgstr "Document Type"
+
+msgid "Тип иконки"
+msgstr "Icon Type"
+
+msgid "Тип медиа (AVATAR / BANNER / ICON)"
+msgstr "Media Type (AVATAR / BANNER / ICON)"
+
+msgid "Тип операции"
+msgstr "Operation Type"
+
+msgid "Тип товара"
+msgstr "Product Type"
+
+msgid "Тип триггера (правило)"
+msgstr "Trigger Type (Rule)"
+
+msgid "Товар"
+msgstr "Product"
+
+msgid "Товар магазина мерча"
+msgstr "Merch Shop Product"
+
+msgid "Только PDF (%PDF-), размер до 15 МБ."
+msgstr "PDF only (%PDF-), max 15 MB."
+
+msgid "Транзакции GeekCoin"
+msgstr "GeekCoin Transactions"
+
+msgid "Транзакция GeekCoin"
+msgstr "GeekCoin Transaction"
+
+msgid "Управление платформой и проверка ДЗ"
+msgstr "Platform Management & Homework Review"
+
+msgid "Урок"
+msgstr "Lesson"
+
+msgid "Урок №"
+msgstr "Lesson #"
+
+msgid "Условие"
+msgstr "Condition"
+
+msgid "Участники"
+msgstr "Participants"
+
+msgid "Учебная группа"
+msgstr "Study Group"
+
+msgid "Учебные группы"
+msgstr "Study Groups"
+
+msgid "Учебные задания"
+msgstr "Study Tasks"
+
+msgid "Учебный процесс и ДЗ"
+msgstr "Curriculum & Homework"
+
+msgid "Ученик (STUDENT)"
+msgstr "Student (STUDENT)"
+
+msgid "Учитывается в рейтинге"
+msgstr "Counts Toward Rating"
+
+msgid "ФИО"
+msgstr "Full Name"
+
+msgid "Физический товар (PHYSICAL)"
+msgstr "Physical Item (PHYSICAL)"
+
+msgid "Флаг true/false (bool)"
+msgstr "Boolean Flag (bool)"
+
+msgid "Фоновое видео"
+msgstr "Background Video"
+
+msgid "Формат"
+msgstr "Format"
+
+msgid "Фото"
+msgstr "Photo"
+
+msgid "Хакатон"
+msgstr "Hackathon"
+
+msgid "Хакатоны"
+msgstr "Hackathons"
+
+msgid "Хэш пароля"
+msgstr "Password Hash"
+
+msgid "Целевая группа"
+msgstr "Target Group"
+
+msgid "Целевая учебная группа"
+msgstr "Target Study Group"
+
+msgid "Целое число (int)"
+msgstr "Integer (int)"
+
+msgid "Цена в баллах"
+msgstr "Price in Points"
+
+msgid "Цена в сомах"
+msgstr "Price in KGS"
+
+msgid "Цитата"
+msgstr "Quote"
+
+msgid "Через QR"
+msgstr "Via QR"
+
+msgid "Числовое значение для триггеров баллов и заданий (например: 100 для баллов или 5 для ДЗ). Для MANUAL / ON_REGISTER / EASTER_EGG оставьте пустым."
+msgstr "Numeric threshold for score/task triggers (e.g. 100 for points or 5 for tasks). Leave empty for MANUAL / ON_REGISTER / EASTER_EGG."
+
+msgid "Числовой Chat ID в Telegram для получения уведомлений. Заполняется автоматически при старте бота."
+msgstr "Numeric Telegram Chat ID for notifications. Populated automatically when the user starts the bot."
+
+msgid "Числовой Chat ID ментора в Telegram для получения карточек сдачи ДЗ"
+msgstr "Mentor's numeric Telegram Chat ID for receiving homework submission cards"
+
+msgid "Щит заморозки стрика (STREAK_FREEZE)"
+msgstr "Streak Freeze Shield (STREAK_FREEZE)"
+
+msgid "Экран"
+msgstr "Screen"
+
+msgid "Этаж"
+msgstr "Floor"
+
+msgid "Язык интерфейса"
+msgstr "Interface Language"
+
+msgid "вручную"
+msgstr "manual"
+
+msgid "дн."
+msgstr "d."
+
+msgid "⚡ Сбросить кеш настроек и /api/v1/system/config"
+msgstr "⚡ Clear settings & /api/v1/system/config cache"
+
+msgid "✅ Отметить выданным"
+msgstr "✅ Mark as issued"
+
+msgid "✅ Принять выбранные ДЗ (ACCEPTED)"
+msgstr "✅ Accept selected homework (ACCEPTED)"
+
+msgid "❌ Отменить заказ и вернуть баллы"
+msgstr "❌ Cancel order and refund points"
+
+msgid "🏆 Перепроверить условия всех ачивок"
+msgstr "🏆 Re-evaluate all achievement rules"
+
+msgid "🏆 Пересчитать и выдать студентам"
+msgstr "🏆 Recalculate and award to students"
+
+msgid "📄 Загрузить PDF-инструкцию"
+msgstr "📄 Upload PDF Guide"
+
+msgid "📢 Отправить произвольное сообщение в Telegram"
+msgstr "📢 Send custom Telegram message"
+
+msgid "📢 Отправить сообщение в Telegram студентам группы"
+msgstr "📢 Send Telegram message to group students"
+
+msgid "📢 Отправить/повторить уведомление в Telegram"
+msgstr "📢 Send/retry Telegram notification"
+
+msgid "📨 Повторить выбранные (кроме доставленных)"
+msgstr "📨 Retry selected (except delivered)"
+
+msgid "🔁 Повторить неудачные отправки"
+msgstr "🔁 Retry failed deliveries"
+
+msgid "🔄 Восстановить недостающие настройки по умолчанию"
+msgstr "🔄 Restore missing default settings"
+
+msgid "🔄 Отправить на доработку (REVISION)"
+msgstr "🔄 Request revision (REVISION)"
+
+msgid "🤖 AI-разбор"
+msgstr "🤖 AI Review"
+
+msgid "🧪 Проверить связь (отправить тест в Telegram)"
+msgstr "🧪 Test connection (send test to Telegram)"
+
+msgid "🧮 Пересчитать баллы и обновить архив текущего месяца"
+msgstr "🧮 Recalculate scores and update current month archive"

@@ -1,12 +1,13 @@
 {% extends "admin/base_site.html" %}
+{% load i18n %}
 
 {% block content %}
 <form method="post" enctype="multipart/form-data" class="flex flex-col gap-4 max-w-xl">
   {% csrf_token %}
   {{ form.as_div }}
   <div class="flex items-center gap-4">
-    <button type="submit" class="bg-primary-600 cursor-pointer font-medium px-4 py-2 rounded-default text-white">Загрузить</button>
-    <a href="{{ changelist_url }}">Назад</a>
+    <button type="submit" class="bg-primary-600 cursor-pointer font-medium px-4 py-2 rounded-default text-white">{% trans "Загрузить" %}</button>
+    <a href="{{ changelist_url }}">{% trans "Назад" %}</a>
   </div>
 </form>
 {% endblock %}

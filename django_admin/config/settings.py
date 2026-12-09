@@ -4,6 +4,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from django.templatetags.static import static
 from django.urls import reverse_lazy
+from django.utils.translation import gettext_lazy as _
 import dj_database_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -96,6 +97,7 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'admin_panel.locale_middleware.AdminDefaultRuLocaleMiddleware',
     'django.middleware.common.CommonMiddleware',
     'admin_panel.security_logging.SecurityLoggingMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -177,7 +179,19 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-LANGUAGE_CODE = 'ru-ru'
+LANGUAGE_CODE = 'ru'
+
+LANGUAGES = [
+    ('ru', 'Русский'),
+    ('en', 'English'),
+]
+
+LOCALE_PATHS = [BASE_DIR / 'locale']
+
+LANGUAGE_COOKIE_NAME = 'django_language'
+LANGUAGE_COOKIE_SECURE = SESSION_COOKIE_SECURE
+LANGUAGE_COOKIE_SAMESITE = 'Lax'
+LANGUAGE_COOKIE_HTTPONLY = True
 
 TIME_ZONE = 'UTC'
 
@@ -200,9 +214,14 @@ STORAGES = {
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 UNFOLD = {
-    "SITE_TITLE": "MertsPlatform Admin",
-    "SITE_HEADER": "MertsPlatform Control Center",
-    "SITE_SUBHEADER": "Управление платформой и проверка ДЗ",
+    "SITE_TITLE": _("MertsPlatform Admin"),
+    "SITE_HEADER": _("MertsPlatform Control Center"),
+    "SITE_SUBHEADER": _("Управление платформой и проверка ДЗ"),
+    "SHOW_LANGUAGES": True,
+    "LANGUAGE_FLAGS": {
+        "ru": "🇷🇺",
+        "en": "🇬🇧",
+    },
     "SITE_ICON": {
         "light": lambda request: static("admin_panel/favicon.svg"),
         "dark": lambda request: static("admin_panel/favicon.svg"),
@@ -259,114 +278,160 @@ UNFOLD = {
         "show_all_applications": True,
         "navigation": [
             {
-                "title": "Учебный процесс и ДЗ",
+                "title": _("Учебный процесс и ДЗ"),
                 "separator": True,
                 "collapsible": False,
                 "items": [
                     {
-                        "title": "Учебные группы",
+                        "title": _("Учебные группы"),
                         "icon": "school",
                         "link": reverse_lazy("admin:admin_panel_studygroup_changelist"),
                     },
                     {
-                        "title": "Проверка ДЗ",
+                        "title": _("Проверка ДЗ"),
                         "icon": "fact_check",
                         "link": reverse_lazy("admin:admin_panel_submission_changelist"),
                     },
                     {
-                        "title": "Видеоуроки",
+                        "title": _("Видеоуроки"),
                         "icon": "smart_display",
                         "link": reverse_lazy("admin:admin_panel_lesson_changelist"),
                     },
                     {
-                        "title": "Учебные задания",
+                        "title": _("Учебные задания"),
                         "icon": "assignment",
                         "link": reverse_lazy("admin:admin_panel_task_changelist"),
                     },
                 ],
             },
             {
-                "title": "Хакатоны",
+                "title": _("Хакатоны"),
                 "separator": True,
                 "items": [
-                    {"title": "Хакатоны", "icon": "emoji_events",
+                    {"title": _("Хакатоны"), "icon": "emoji_events",
                      "link": reverse_lazy("admin:admin_panel_hackathon_changelist")},
-                    {"title": "Команды", "icon": "groups",
+                    {"title": _("Команды"), "icon": "groups",
                      "link": reverse_lazy("admin:admin_panel_hackathonteam_changelist")},
-                    {"title": "Судейство", "icon": "fact_check",
+                    {"title": _("Судейство"), "icon": "fact_check",
                      "link": reverse_lazy("admin:admin_panel_hackathonsubmission_changelist")},
                 ],
             },
             {
-                "title": "Магазин мерча",
+                "title": _("Магазин мерча"),
                 "separator": True,
                 "items": [
                     {
-                        "title": "Магазин мерча (Товары)",
+                        "title": _("Магазин мерча (Товары)"),
                         "icon": "storefront",
                         "link": reverse_lazy("admin:admin_panel_shopproduct_changelist"),
                     },
                     {
-                        "title": "Заказы мерча",
+                        "title": _("Заказы мерча"),
                         "icon": "shopping_bag",
                         "link": reverse_lazy("admin:admin_panel_shoporder_changelist"),
                     },
                 ],
             },
             {
-                "title": "Студенты и Геймификация",
+                "title": _("Студенты и Геймификация"),
                 "separator": True,
                 "collapsible": False,
                 "items": [
                     {
-                        "title": "Пользователи",
+                        "title": _("Пользователи"),
                         "icon": "group",
                         "link": reverse_lazy("admin:admin_panel_user_changelist"),
                     },
                     {
-                        "title": "Бонусы и штрафы",
+                        "title": _("Бонусы и штрафы"),
                         "icon": "leaderboard",
                         "link": reverse_lazy("admin:admin_panel_scoreadjustment_changelist"),
                     },
                     {
-                        "title": "Каталог ачивок",
+                        "title": _("Каталог ачивок"),
                         "icon": "emoji_events",
                         "link": reverse_lazy("admin:admin_panel_achievement_changelist"),
                     },
                     {
-                        "title": "Выданные ачивки",
+                        "title": _("Выданные ачивки"),
                         "icon": "military_tech",
                         "link": reverse_lazy("admin:admin_panel_userachievement_changelist"),
                     },
                     {
-                        "title": "Архив рейтинга по месяцам",
+                        "title": _("Архив рейтинга по месяцам"),
                         "icon": "inventory_2",
                         "link": reverse_lazy("admin:admin_panel_monthlyscorearchive_changelist"),
                     },
                     {
-                        "title": "Медиа-хранилище (PostgreSQL)",
+                        "title": _("Медиа-хранилище (PostgreSQL)"),
                         "icon": "perm_media",
                         "link": reverse_lazy("admin:admin_panel_mediaasset_changelist"),
                     },
                 ],
             },
             {
-                "title": "Система и Настройки",
+                "title": _("Академия и Поддержка"),
+                "separator": True,
+                "items": [
+                    {
+                        "title": _("Назначения на группы"),
+                        "icon": "badge",
+                        "link": reverse_lazy("admin:admin_panel_staffgroupassignment_changelist"),
+                    },
+                    {
+                        "title": _("Лицевые счета менторов"),
+                        "icon": "account_balance_wallet",
+                        "link": reverse_lazy("admin:admin_panel_mentoraccount_changelist"),
+                    },
+                    {
+                        "title": _("Транзакции GeekCoin"),
+                        "icon": "currency_exchange",
+                        "link": reverse_lazy("admin:admin_panel_geekcointransaction_changelist"),
+                    },
+                    {
+                        "title": _("Регламент скидок"),
+                        "icon": "percent",
+                        "link": reverse_lazy("admin:admin_panel_discountregulation_changelist"),
+                    },
+                    {
+                        "title": _("Расписание занятий"),
+                        "icon": "calendar_month",
+                        "link": reverse_lazy("admin:admin_panel_schedulesession_changelist"),
+                    },
+                    {
+                        "title": _("Запросы помощи"),
+                        "icon": "support_agent",
+                        "link": reverse_lazy("admin:admin_panel_helprequest_changelist"),
+                    },
+                    {
+                        "title": _("Документы студентов"),
+                        "icon": "description",
+                        "link": reverse_lazy("admin:admin_panel_studentdocument_changelist"),
+                    },
+                    {
+                        "title": _("Обратная связь студентов"),
+                        "icon": "feedback",
+                        "link": reverse_lazy("admin:admin_panel_studentfeedback_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": _("Система и Настройки"),
                 "separator": True,
                 "collapsible": False,
                 "items": [
                     {
-                        "title": "Настройки платформы",
+                        "title": _("Настройки платформы"),
                         "icon": "tune",
                         "link": reverse_lazy("admin:admin_panel_platformsetting_changelist"),
                     },
                     {
-                        "title": "Виньетки (Вход / Регистрация)",
+                        "title": _("Виньетки (Вход / Регистрация)"),
                         "icon": "portrait",
                         "link": reverse_lazy("admin:admin_panel_authvignetteitem_changelist"),
                     },
                     {
-                        "title": "Очередь Telegram",
+                        "title": _("Очередь Telegram"),
                         "icon": "send",
                         "link": reverse_lazy("admin:admin_panel_telegramoutbox_changelist"),
                     },

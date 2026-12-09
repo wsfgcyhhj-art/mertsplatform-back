@@ -1,0 +1,449 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: MertsPlatform Admin\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "%(class_name)s %(instance)s"
+msgstr "%(class_name)s %(instance)s"
+
+msgid "(no comment exists)"
+msgstr "(комментарий отсутствует)"
+
+msgid "Add new item"
+msgstr "Добавить элемент"
+
+msgid "Add row"
+msgstr "Добавить строку"
+
+msgid "After you've created a user, you’ll be able to edit more user options."
+msgstr "После создания пользователя вы сможете настроить дополнительные параметры."
+
+msgid "All applications"
+msgstr "Все приложения"
+
+msgid "Apply Filters"
+msgstr "Применить фильтры"
+
+msgid "Available shortcuts"
+msgstr "Горячие клавиши"
+
+msgid "Below is a preview of data to be imported. If you are satisfied with the results, click 'Confirm import'"
+msgstr "Ниже показан предпросмотр импортируемых данных. Если всё верно, нажмите «Подтвердить импорт»"
+
+msgid "Bold"
+msgstr "Жирный"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Change History"
+msgstr "История изменений"
+
+msgid "Change reason"
+msgstr "Причина изменения"
+
+msgid "Changed by"
+msgstr "Изменил"
+
+msgid "Changelist shortcuts"
+msgstr "Клавиши списка"
+
+msgid "Changes"
+msgstr "Изменения"
+
+msgid "Choose a date from the list below to recover a deleted version of an object."
+msgstr "Выберите дату из списка ниже, чтобы восстановить удалённую версию объекта."
+
+msgid "Choose a date from the list below to revert to a previous version of this object"
+msgstr "Выберите дату из списка ниже, чтобы откатиться к предыдущей версии объекта"
+
+msgid "Choose a date from the list below to revert to a previous version of this object."
+msgstr "Выберите дату из списка ниже, чтобы откатиться к предыдущей версии объекта."
+
+msgid "Choose file to upload"
+msgstr "Выберите файл для загрузки"
+
+msgid "Click to cancel"
+msgstr "Нажмите для отмены"
+
+msgid "Click to download"
+msgstr "Нажмите для скачивания"
+
+msgid "Code"
+msgstr "Код"
+
+msgid "Collapse"
+msgstr "Свернуть"
+
+msgid "Command tool shortcuts"
+msgstr "Клавиши командной панели"
+
+msgid "Comment"
+msgstr "Комментарий"
+
+msgid "Confirm import"
+msgstr "Подтвердить импорт"
+
+msgid "Create new record"
+msgstr "Создать запись"
+
+msgid "Current file"
+msgstr "Текущий файл"
+
+msgid "Dark"
+msgstr "Тёмная"
+
+msgid "Dataset not found. No action performed."
+msgstr "Набор данных не найден. Действие не выполнено."
+
+msgid "Date"
+msgstr "Дата"
+
+msgid "Date from"
+msgstr "Дата с"
+
+msgid "Date to"
+msgstr "Дата по"
+
+msgid "Default"
+msgstr "По умолчанию"
+
+msgid "Edit"
+msgstr "Изменить"
+
+msgid "Edit comment:"
+msgstr "Комментарий к правке:"
+
+msgid "Enter an URL"
+msgstr "Введите URL"
+
+msgid "Export"
+msgstr "Экспорт"
+
+msgid "False"
+msgstr "Нет"
+
+msgid "Field"
+msgstr "Поле"
+
+msgid "Forgotten your password or username?"
+msgstr "Забыли пароль или имя пользователя?"
+
+msgid "From"
+msgstr "От"
+
+msgid "General"
+msgstr "Основные"
+
+msgid "Global shortcuts"
+msgstr "Глобальные клавиши"
+
+msgid "Go back"
+msgstr "Назад"
+
+msgid "Go back to history list"
+msgstr "Вернуться к истории"
+
+msgid "Group"
+msgstr "Группа"
+
+msgid "Group permissions"
+msgstr "Права группы"
+
+msgid "Heading"
+msgstr "Заголовок"
+
+msgid "Image preview"
+msgstr "Предпросмотр изображения"
+
+msgid "Import"
+msgstr "Импорт"
+
+msgid "Indent decrease"
+msgstr "Уменьшить отступ"
+
+msgid "Indent increase"
+msgstr "Увеличить отступ"
+
+msgid "Italic"
+msgstr "Курсив"
+
+msgid "Light"
+msgstr "Светлая"
+
+msgid "Line number"
+msgstr "Номер строки"
+
+msgid "Link"
+msgstr "Ссылка"
+
+msgid "Manage group"
+msgstr "Управление группой"
+
+msgid "Manage user"
+msgstr "Управление пользователем"
+
+msgid "Name"
+msgstr "Название"
+
+msgid "Navigate"
+msgstr "Навигация"
+
+msgid "New"
+msgstr "Новый"
+
+msgid "New value"
+msgstr "Новое значение"
+
+msgid "Next"
+msgstr "Далее"
+
+msgid "No data"
+msgstr "Нет данных"
+
+msgid "No results found"
+msgstr "Ничего не найдено"
+
+msgid "Non field specific"
+msgstr "Общие ошибки"
+
+msgid "Not enough data."
+msgstr "Недостаточно данных."
+
+msgid "Nothing matched your search"
+msgstr "По вашему запросу ничего не найдено"
+
+msgid "Object"
+msgstr "Объект"
+
+msgid "Object permissions"
+msgstr "Права объекта"
+
+msgid "Old value"
+msgstr "Старое значение"
+
+msgid "Open command tool"
+msgstr "Открыть командную панель"
+
+msgid "Open selection"
+msgstr "Открыть выбранное"
+
+msgid "Open selection in new tab"
+msgstr "Открыть выбранное в новой вкладке"
+
+msgid "Open shortcuts list"
+msgstr "Открыть список горячих клавиш"
+
+msgid "Ordered list"
+msgstr "Нумерованный список"
+
+msgid "Paragraph"
+msgstr "Абзац"
+
+msgid "Please correct these errors in your data where possible, then reupload it using the form above."
+msgstr "Исправьте ошибки в данных и загрузите файл повторно через форму выше."
+
+msgid "Press the save button below to recover this version of the object."
+msgstr "Нажмите кнопку «Сохранить» ниже, чтобы восстановить эту версию объекта."
+
+msgid "Press the save button below to revert to this version of the object."
+msgstr "Нажмите кнопку «Сохранить» ниже, чтобы откатиться к этой версии объекта."
+
+msgid "Previous"
+msgstr "Назад"
+
+msgid "Quote"
+msgstr "Цитата"
+
+msgid "Recent searches"
+msgstr "Недавние запросы"
+
+msgid "Record picture"
+msgstr "Сделать снимок"
+
+msgid "Redo"
+msgstr "Повторить"
+
+msgid "Reset filters"
+msgstr "Сбросить фильтры"
+
+msgid "Reset to default"
+msgstr "Сбросить по умолчанию"
+
+msgid "Return to site"
+msgstr "Вернуться на сайт"
+
+msgid "Revert"
+msgstr "Откатить"
+
+msgid "Revert to this version"
+msgstr "Откатить к этой версии"
+
+msgid "Row"
+msgstr "Строка"
+
+msgid "Run the selected action"
+msgstr "Выполнить выбранное действие"
+
+msgid "Search apps and models..."
+msgstr "Поиск разделов и моделей..."
+
+msgid "Select"
+msgstr "Выбрать"
+
+msgid "Select action"
+msgstr "Выберите действие"
+
+msgid "Select action to run"
+msgstr "Выберите действие для выполнения"
+
+msgid "Select currency"
+msgstr "Выберите валюту"
+
+msgid "Select format"
+msgstr "Выберите формат"
+
+msgid "Select record"
+msgstr "Выбрать запись"
+
+msgid "Select value"
+msgstr "Выберите значение"
+
+msgid "Skipped"
+msgstr "Пропущено"
+
+msgid "Some rows failed to validate"
+msgstr "Некоторые строки не прошли проверку"
+
+msgid "Strike"
+msgstr "Зачёркнутый"
+
+msgid "System"
+msgstr "Системная"
+
+msgid "There are no deleted objects to recover"
+msgstr "Нет удалённых объектов для восстановления"
+
+msgid "There are no differences."
+msgstr "Различий нет."
+
+msgid "This exporter will export the following fields"
+msgstr "Будут экспортированы следующие поля"
+
+msgid "This exporter will export the following fields: "
+msgstr "Будут экспортированы следующие поля: "
+
+msgid "This importer will import the following fields: "
+msgstr "Будут импортированы следующие поля: "
+
+msgid "This item will be deleted."
+msgstr "Этот элемент будет удалён."
+
+msgid "This object doesn't have a change history."
+msgstr "У этого объекта нет истории изменений."
+
+msgid "This object doesn't have a change history. It probably wasn't added via this admin site."
+msgstr "У этого объекта нет истории изменений. Вероятно, он был создан не через панель администратора."
+
+msgid "This page yielded into no results."
+msgstr "На этой странице нет записей."
+
+msgid "To"
+msgstr "До"
+
+msgid "Toggle dark/light mode"
+msgstr "Переключить светлую/тёмную тему"
+
+msgid "Toggle filter"
+msgstr "Показать/скрыть фильтр"
+
+msgid "Toggle password visibility"
+msgstr "Показать/скрыть пароль"
+
+msgid "Toggle sidebar"
+msgstr "Свернуть/развернуть меню"
+
+msgid "True"
+msgstr "Да"
+
+msgid "Type to search"
+msgstr "Введите текст для поиска"
+
+msgid "Underlined"
+msgstr "Подчёркнутый"
+
+msgid "Undo"
+msgstr "Отменить"
+
+msgid "Unlink"
+msgstr "Убрать ссылку"
+
+msgid "Unordered list"
+msgstr "Маркированный список"
+
+msgid "Update"
+msgstr "Обновить"
+
+msgid "User permissions"
+msgstr "Права пользователя"
+
+msgid "Value"
+msgstr "Значение"
+
+msgid "View traceback"
+msgstr "Показать трассировку"
+
+msgid "Welcome"
+msgstr "Добро пожаловать"
+
+msgid "Welcome back to"
+msgstr "С возвращением в"
+
+msgid "You can not create nested object without parent"
+msgstr "Нельзя создать вложенный объект без родительского"
+
+msgid "You have been successfully logged out from the administration"
+msgstr "Вы успешно вышли из панели администратора"
+
+msgid "compare"
+msgstr "сравнить"
+
+msgid "hide warning"
+msgstr "скрыть предупреждение"
+
+msgid "impersonate"
+msgstr "войти от имени"
+
+msgid "next"
+msgstr "далее"
+
+msgid "previous"
+msgstr "назад"
+
+msgid "stop impersonating"
+msgstr "выйти из режима подмены"
+
+msgid "entry"
+msgid_plural "entries"
+msgstr[0] "запись"
+msgstr[1] "записи"
+msgstr[2] "записей"
+
+msgid "Found <span class=\"font-medium text-important\">%(counter)s</span> result in %(time)s seconds"
+msgid_plural "Found <span class=\"font-medium text-important\">%(counter)s</span> results in %(time)s seconds"
+msgstr[0] "Найден <span class=\"font-medium text-important\">%(counter)s</span> результат за %(time)s с"
+msgstr[1] "Найдено <span class=\"font-medium text-important\">%(counter)s</span> результата за %(time)s с"
+msgstr[2] "Найдено <span class=\"font-medium text-important\">%(counter)s</span> результатов за %(time)s с"
+
+msgid "%(counter)s result"
+msgid_plural "%(counter)s results"
+msgstr[0] "%(counter)s результат"
+msgstr[1] "%(counter)s результата"
+msgstr[2] "%(counter)s результатов"
+
+msgid "%(full_result_count)s total"
+msgstr "всего %(full_result_count)s"

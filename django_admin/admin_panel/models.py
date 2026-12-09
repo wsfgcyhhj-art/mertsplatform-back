@@ -1,6 +1,7 @@
 import secrets
 import uuid
 from django.db import models, transaction
+from django.utils.translation import gettext_lazy as _
 from django.utils import timezone
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
@@ -16,19 +17,19 @@ def generate_uuid() -> str:
 
 
 class RoleChoices(models.TextChoices):
-    STUDENT = 'STUDENT', 'Ученик (STUDENT)'
-    MENTOR = 'MENTOR', 'Ментор (MENTOR)'
-    SENIOR_MENTOR = 'SENIOR_MENTOR', 'Старший ментор (SENIOR_MENTOR)'
-    CURATOR = 'CURATOR', 'Куратор (CURATOR)'
-    OWNER = 'OWNER', 'Руководитель (OWNER)'
-    ADMIN = 'ADMIN', 'Администратор (legacy OWNER)'
+    STUDENT = 'STUDENT', _('Ученик (STUDENT)')
+    MENTOR = 'MENTOR', _('Ментор (MENTOR)')
+    SENIOR_MENTOR = 'SENIOR_MENTOR', _('Старший ментор (SENIOR_MENTOR)')
+    CURATOR = 'CURATOR', _('Куратор (CURATOR)')
+    OWNER = 'OWNER', _('Руководитель (OWNER)')
+    ADMIN = 'ADMIN', _('Администратор (legacy OWNER)')
 
 
 class SubmissionStatusChoices(models.TextChoices):
-    SENT = 'SENT', 'Отправлено (SENT)'
-    IN_REVIEW = 'IN_REVIEW', 'На проверке (IN_REVIEW)'
-    REVISION = 'REVISION', 'На доработке (REVISION)'
-    ACCEPTED = 'ACCEPTED', 'Принято (ACCEPTED)'
+    SENT = 'SENT', _('Отправлено (SENT)')
+    IN_REVIEW = 'IN_REVIEW', _('На проверке (IN_REVIEW)')
+    REVISION = 'REVISION', _('На доработке (REVISION)')
+    ACCEPTED = 'ACCEPTED', _('Принято (ACCEPTED)')
 
 
 ALLOWED_SUBMISSION_TRANSITIONS = {
@@ -56,26 +57,26 @@ ALLOWED_SUBMISSION_TRANSITIONS = {
 
 
 class TriggerTypeChoices(models.TextChoices):
-    MANUAL = 'MANUAL', 'Ручная выдача (MANUAL)'
-    ON_REGISTER = 'ON_REGISTER', 'При регистрации / первом входе (ON_REGISTER)'
-    TOTAL_SCORE = 'TOTAL_SCORE', 'Набрать X суммарных баллов (TOTAL_SCORE)'
-    ACCEPTED_TASKS = 'ACCEPTED_TASKS', 'Сдать X принятых заданий (ACCEPTED_TASKS)'
-    BONUS_TASKS = 'BONUS_TASKS', 'Сдать X бонусных заданий (BONUS_TASKS)'
-    FIRST_TRY_ACCEPTED = 'FIRST_TRY_ACCEPTED', 'Сдать X заданий с 1-й попытки (FIRST_TRY_ACCEPTED)'
-    PERFECT_SCORE = 'PERFECT_SCORE', 'Сдать X заданий на макс. балл (PERFECT_SCORE)'
-    REVISION_ACCEPTED = 'REVISION_ACCEPTED', 'Сдать X заданий после доработки (REVISION_ACCEPTED)'
-    STREAK_DAYS = 'STREAK_DAYS', 'Активность X дней подряд / стрик (STREAK_DAYS)'
-    EASTER_EGG = 'EASTER_EGG', 'Секретная пасхалка (EASTER_EGG)'
+    MANUAL = 'MANUAL', _('Ручная выдача (MANUAL)')
+    ON_REGISTER = 'ON_REGISTER', _('При регистрации / первом входе (ON_REGISTER)')
+    TOTAL_SCORE = 'TOTAL_SCORE', _('Набрать X суммарных баллов (TOTAL_SCORE)')
+    ACCEPTED_TASKS = 'ACCEPTED_TASKS', _('Сдать X принятых заданий (ACCEPTED_TASKS)')
+    BONUS_TASKS = 'BONUS_TASKS', _('Сдать X бонусных заданий (BONUS_TASKS)')
+    FIRST_TRY_ACCEPTED = 'FIRST_TRY_ACCEPTED', _('Сдать X заданий с 1-й попытки (FIRST_TRY_ACCEPTED)')
+    PERFECT_SCORE = 'PERFECT_SCORE', _('Сдать X заданий на макс. балл (PERFECT_SCORE)')
+    REVISION_ACCEPTED = 'REVISION_ACCEPTED', _('Сдать X заданий после доработки (REVISION_ACCEPTED)')
+    STREAK_DAYS = 'STREAK_DAYS', _('Активность X дней подряд / стрик (STREAK_DAYS)')
+    EASTER_EGG = 'EASTER_EGG', _('Секретная пасхалка (EASTER_EGG)')
 
 
 class AchievementCategoryChoices(models.TextChoices):
-    START = 'START', 'Старт (START)'
-    TASKS = 'TASKS', 'Домашки (TASKS)'
-    SCORES = 'SCORES', 'Баллы (SCORES)'
-    SECRET = 'SECRET', 'Секретные (SECRET)'
-    SPECIAL = 'SPECIAL', 'Особые (SPECIAL)'
-    STREAK = 'STREAK', 'Стрик (STREAK)'
-    GENERAL = 'general', 'Общие (general)'
+    START = 'START', _('Старт (START)')
+    TASKS = 'TASKS', _('Домашки (TASKS)')
+    SCORES = 'SCORES', _('Баллы (SCORES)')
+    SECRET = 'SECRET', _('Секретные (SECRET)')
+    SPECIAL = 'SPECIAL', _('Особые (SPECIAL)')
+    STREAK = 'STREAK', _('Стрик (STREAK)')
+    GENERAL = 'general', _('Общие (general)')
 
 
 class AtomicModel(models.Model):
@@ -89,14 +90,14 @@ class AtomicModel(models.Model):
 
 class User(AtomicModel):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    login = models.CharField('Логин', max_length=255, unique=True)
-    password_hash = models.CharField('Хэш пароля', max_length=255)
-    role = models.CharField('Роль', max_length=32, choices=RoleChoices.choices, default=RoleChoices.STUDENT)
+    login = models.CharField(_('Логин'), max_length=255, unique=True)
+    password_hash = models.CharField(_('Хэш пароля'), max_length=255)
+    role = models.CharField(_('Роль'), max_length=32, choices=RoleChoices.choices, default=RoleChoices.STUDENT)
     has_subscription = models.BooleanField(default=True, db_default=True)
     subscription_expires_at = models.DateTimeField(null=True, blank=True)
     must_change_password = models.BooleanField(default=False, db_default=False)
     password_uses_sha256 = models.BooleanField(default=False, db_default=False)
-    name = models.CharField('Имя', max_length=255, blank=True, null=True)
+    name = models.CharField(_('Имя'), max_length=255, blank=True, null=True)
     telegram = models.CharField('Telegram', max_length=255, blank=True, null=True)
     telegram_chat_id = models.CharField(
         'Telegram Chat ID',
@@ -105,11 +106,11 @@ class User(AtomicModel):
         blank=True,
         null=True,
         validators=[chat_id_validator],
-        help_text='Числовой Chat ID ментора в Telegram для получения карточек сдачи ДЗ',
+        help_text=_('Числовой Chat ID ментора в Telegram для получения карточек сдачи ДЗ'),
     )
-    telegram_auth_code = models.CharField('Telegram код привязки', max_length=255, unique=True, blank=True, null=True)
+    telegram_auth_code = models.CharField(_('Telegram код привязки'), max_length=255, unique=True, blank=True, null=True)
     telegram_username = models.CharField('Telegram Username', max_length=255, blank=True, null=True)
-    group_number = models.CharField('Номер группы', max_length=64, blank=True, null=True)
+    group_number = models.CharField(_('Номер группы'), max_length=64, blank=True, null=True)
     study_group = models.ForeignKey(
         'StudyGroup',
         on_delete=models.SET_NULL,
@@ -117,19 +118,19 @@ class User(AtomicModel):
         blank=True,
         db_column='group_id',
         related_name='students',
-        verbose_name='Учебная группа',
+        verbose_name=_('Учебная группа'),
     )
-    current_month = models.IntegerField('Текущий месяц', default=1)
-    is_public_portfolio = models.BooleanField('Публичное портфолио', default=True, db_default=True)
-    avatar_url = models.TextField('URL аватара', blank=True, null=True)
-    banner_url = models.TextField('URL баннера', blank=True, null=True)
-    streak_count = models.IntegerField('Стрик (дней)', default=0)
-    streak_freezes = models.IntegerField('Заморозки стрика', default=0, db_default=0)
-    deadline_boosters = models.IntegerField('Бустеры дедлайна (+24ч)', default=0, db_default=0)
-    active_avatar_frame = models.CharField('Активная рамка аватара', max_length=64, blank=True, null=True)
-    unlocked_avatar_frames = models.JSONField('Разблокированные рамки', default=list, blank=True)
-    is_active = models.BooleanField('Активен', default=True, db_default=True)
-    last_active_date = models.DateTimeField('Последняя активность', blank=True, null=True)
+    current_month = models.IntegerField(_('Текущий месяц'), default=1)
+    is_public_portfolio = models.BooleanField(_('Публичное портфолио'), default=True, db_default=True)
+    avatar_url = models.TextField(_('URL аватара'), blank=True, null=True)
+    banner_url = models.TextField(_('URL баннера'), blank=True, null=True)
+    streak_count = models.IntegerField(_('Стрик (дней)'), default=0)
+    streak_freezes = models.IntegerField(_('Заморозки стрика'), default=0, db_default=0)
+    deadline_boosters = models.IntegerField(_('Бустеры дедлайна (+24ч)'), default=0, db_default=0)
+    active_avatar_frame = models.CharField(_('Активная рамка аватара'), max_length=64, blank=True, null=True)
+    unlocked_avatar_frames = models.JSONField(_('Разблокированные рамки'), default=list, blank=True)
+    is_active = models.BooleanField(_('Активен'), default=True, db_default=True)
+    last_active_date = models.DateTimeField(_('Последняя активность'), blank=True, null=True)
     mentor = models.ForeignKey(
         'self',
         on_delete=models.SET_NULL,
@@ -138,7 +139,7 @@ class User(AtomicModel):
         related_name='students',
         db_column='mentor_id',
         limit_choices_to={'role__in': [RoleChoices.ADMIN, RoleChoices.OWNER, RoleChoices.CURATOR, RoleChoices.SENIOR_MENTOR, RoleChoices.MENTOR]},
-        verbose_name='Персональный ментор',
+        verbose_name=_('Персональный ментор'),
     )
     senior_mentor = models.ForeignKey(
         'self',
@@ -148,11 +149,11 @@ class User(AtomicModel):
         related_name='subordinate_mentors',
         db_column='senior_mentor_id',
         limit_choices_to={'role__in': [RoleChoices.SENIOR_MENTOR, RoleChoices.CURATOR, RoleChoices.OWNER, RoleChoices.ADMIN]},
-        verbose_name='Старший ментор',
+        verbose_name=_('Старший ментор'),
     )
-    assigned_roles = models.JSONField('Назначенные роли', default=list, blank=True)
-    active_role = models.CharField('Активная роль в интерфейсе', max_length=32, blank=True, null=True)
-    referral_code = models.CharField('Реферальный код', max_length=32, unique=True, blank=True, null=True)
+    assigned_roles = models.JSONField(_('Назначенные роли'), default=list, blank=True)
+    active_role = models.CharField(_('Активная роль в интерфейсе'), max_length=32, blank=True, null=True)
+    referral_code = models.CharField(_('Реферальный код'), max_length=32, unique=True, blank=True, null=True)
     referred_by = models.ForeignKey(
         'self',
         on_delete=models.SET_NULL,
@@ -160,16 +161,16 @@ class User(AtomicModel):
         blank=True,
         related_name='referrals',
         db_column='referred_by_id',
-        verbose_name='Пригласил',
+        verbose_name=_('Пригласил'),
     )
-    created_at = models.DateTimeField('Дата создания', default=timezone.now)
-    updated_at = models.DateTimeField('Дата обновления', default=timezone.now)
+    created_at = models.DateTimeField(_('Дата создания'), default=timezone.now)
+    updated_at = models.DateTimeField(_('Дата обновления'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'User'
-        verbose_name = 'Пользователь'
-        verbose_name_plural = 'Пользователи'
+        verbose_name = _('Пользователь')
+        verbose_name_plural = _('Пользователи')
         ordering = ['-created_at']
 
     USERNAME_FIELD = 'login'
@@ -261,17 +262,17 @@ class Session(models.Model):
         on_delete=models.CASCADE,
         related_name='sessions',
         db_column='user_id',
-        verbose_name='Пользователь',
+        verbose_name=_('Пользователь'),
     )
     refresh_token = models.CharField('Refresh Token', max_length=512, unique=True, db_column='refresh_token')
-    expires_at = models.DateTimeField('Срок действия', db_column='expires_at')
-    created_at = models.DateTimeField('Дата создания', default=timezone.now, db_column='created_at')
+    expires_at = models.DateTimeField(_('Срок действия'), db_column='expires_at')
+    created_at = models.DateTimeField(_('Дата создания'), default=timezone.now, db_column='created_at')
 
     class Meta:
         managed = False
         db_table = 'Session'
-        verbose_name = 'Сессия пользователя'
-        verbose_name_plural = 'Сессии пользователей'
+        verbose_name = _('Сессия пользователя')
+        verbose_name_plural = _('Сессии пользователей')
         ordering = ['-created_at']
 
     def __str__(self):
@@ -287,15 +288,15 @@ class StudyGroup(models.Model):
 
     is_active = models.BooleanField(default=True, db_default=True)
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    name = models.CharField('Название группы', max_length=64, unique=True)
-    month = models.IntegerField('Месяц обучения', default=1)
-    created_at = models.DateTimeField('Дата создания', default=timezone.now)
+    name = models.CharField(_('Название группы'), max_length=64, unique=True)
+    month = models.IntegerField(_('Месяц обучения'), default=1)
+    created_at = models.DateTimeField(_('Дата создания'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'StudyGroup'
-        verbose_name = 'Учебная группа'
-        verbose_name_plural = 'Учебные группы'
+        verbose_name = _('Учебная группа')
+        verbose_name_plural = _('Учебные группы')
         ordering = ['month', 'name']
 
     def __str__(self):
@@ -322,24 +323,24 @@ class StudyGroup(models.Model):
 
 class Lesson(AtomicModel):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    title = models.CharField('Название урока', max_length=255)
-    lesson_summary = models.TextField('Конспект и ключевые тезисы урока', blank=True, default='', db_default='')
-    skill_branch = models.CharField('Ветка навыков', max_length=128, default='Основной трек', db_default='Основной трек')
-    skill_badge = models.CharField('Значок навыка', max_length=64, blank=True, default='', db_default='')
-    force_unlocked = models.BooleanField('Принудительно открыть узел', default=False, db_default=False)
-    video_link = models.CharField('Ссылка на видео', max_length=500)
+    title = models.CharField(_('Название урока'), max_length=255)
+    lesson_summary = models.TextField(_('Конспект и ключевые тезисы урока'), blank=True, default='', db_default='')
+    skill_branch = models.CharField(_('Ветка навыков'), max_length=128, default='Основной трек', db_default='Основной трек')
+    skill_badge = models.CharField(_('Значок навыка'), max_length=64, blank=True, default='', db_default='')
+    force_unlocked = models.BooleanField(_('Принудительно открыть узел'), default=False, db_default=False)
+    video_link = models.CharField(_('Ссылка на видео'), max_length=500)
     youtube_id = models.CharField('YouTube ID', max_length=128, blank=True)
-    group_number = models.CharField('Номер группы', max_length=64, default='1')
-    month = models.IntegerField('Месяц', default=1)
-    order = models.IntegerField('Порядок', default=1)
-    created_at = models.DateTimeField('Дата создания', default=timezone.now)
-    updated_at = models.DateTimeField('Дата обновления', default=timezone.now)
+    group_number = models.CharField(_('Номер группы'), max_length=64, default='1')
+    month = models.IntegerField(_('Месяц'), default=1)
+    order = models.IntegerField(_('Порядок'), default=1)
+    created_at = models.DateTimeField(_('Дата создания'), default=timezone.now)
+    updated_at = models.DateTimeField(_('Дата обновления'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'Lesson'
-        verbose_name = 'Видеоурок'
-        verbose_name_plural = 'Видеоуроки'
+        verbose_name = _('Видеоурок')
+        verbose_name_plural = _('Видеоуроки')
         ordering = ['group_number', 'month', 'order']
 
     def save(self, *args, **kwargs):
@@ -361,9 +362,9 @@ class LessonCompletion(models.Model):
 
 
 class SkillStatus(models.TextChoices):
-    COMPLETED = 'COMPLETED', 'Пройдено'
-    ACTIVE = 'ACTIVE', 'Текущий'
-    LOCKED = 'LOCKED', 'Закрыто'
+    COMPLETED = 'COMPLETED', _('Пройдено')
+    ACTIVE = 'ACTIVE', _('Текущий')
+    LOCKED = 'LOCKED', _('Закрыто')
 
 
 class SkillStatusOverride(models.Model):
@@ -389,32 +390,32 @@ class TutorDailyQuota(models.Model):
 
 class Task(AtomicModel):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    title = models.CharField('Название задания', max_length=255)
-    description = models.TextField('Описание задания')
-    topic = models.CharField('Тема (стек)', max_length=128)
+    title = models.CharField(_('Название задания'), max_length=255)
+    description = models.TextField(_('Описание задания'))
+    topic = models.CharField(_('Тема (стек)'), max_length=128)
     group_number = models.CharField(
-        'Целевая группа',
+        _('Целевая группа'),
         max_length=64,
         blank=True,
         null=True,
-        help_text='Оставьте пустым (или укажите ALL) для всех групп месяца или выберите конкретную группу',
+        help_text=_('Оставьте пустым (или укажите ALL) для всех групп месяца или выберите конкретную группу'),
     )
-    month = models.IntegerField('Месяц', default=1)
-    order = models.IntegerField('Порядок', default=1)
-    example_link = models.CharField('Ссылка на пример', max_length=500, blank=True, null=True)
-    attachment_link = models.CharField('Ссылка на материалы', max_length=500, blank=True, null=True)
-    has_score = models.BooleanField('Оценивается баллами', default=True)
-    max_score = models.IntegerField('Макс. балл', blank=True, null=True)
-    is_bonus = models.BooleanField('Бонусное задание', default=False)
-    deadline = models.DateTimeField('Дедлайн сдачи', blank=True, null=True)
-    created_at = models.DateTimeField('Дата создания', default=timezone.now)
-    updated_at = models.DateTimeField('Дата обновления', default=timezone.now)
+    month = models.IntegerField(_('Месяц'), default=1)
+    order = models.IntegerField(_('Порядок'), default=1)
+    example_link = models.CharField(_('Ссылка на пример'), max_length=500, blank=True, null=True)
+    attachment_link = models.CharField(_('Ссылка на материалы'), max_length=500, blank=True, null=True)
+    has_score = models.BooleanField(_('Оценивается баллами'), default=True)
+    max_score = models.IntegerField(_('Макс. балл'), blank=True, null=True)
+    is_bonus = models.BooleanField(_('Бонусное задание'), default=False)
+    deadline = models.DateTimeField(_('Дедлайн сдачи'), blank=True, null=True)
+    created_at = models.DateTimeField(_('Дата создания'), default=timezone.now)
+    updated_at = models.DateTimeField(_('Дата обновления'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'Task'
-        verbose_name = 'Задание'
-        verbose_name_plural = 'Учебные задания'
+        verbose_name = _('Задание')
+        verbose_name_plural = _('Учебные задания')
         ordering = ['month', 'order']
 
     def save(self, *args, **kwargs):
@@ -437,24 +438,24 @@ class TaskDeadlineExtension(AtomicModel):
         models.CASCADE,
         db_column='user_id',
         related_name='deadline_extensions',
-        verbose_name='Студент',
+        verbose_name=_('Студент'),
     )
     task = models.ForeignKey(
         Task,
         models.CASCADE,
         db_column='task_id',
         related_name='deadline_extensions',
-        verbose_name='Задание',
+        verbose_name=_('Задание'),
     )
-    extended_until = models.DateTimeField('Продлено до')
-    created_at = models.DateTimeField('Дата применения', default=timezone.now)
+    extended_until = models.DateTimeField(_('Продлено до'))
+    created_at = models.DateTimeField(_('Дата применения'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'TaskDeadlineExtension'
         unique_together = (('user', 'task'),)
-        verbose_name = 'Продление дедлайна'
-        verbose_name_plural = 'Продления дедлайнов'
+        verbose_name = _('Продление дедлайна')
+        verbose_name_plural = _('Продления дедлайнов')
         ordering = ['-created_at']
 
     def __str__(self):
@@ -463,8 +464,8 @@ class TaskDeadlineExtension(AtomicModel):
 
 class Submission(AtomicModel):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    user = models.ForeignKey(User, models.PROTECT, db_column='user_id', related_name='submissions', verbose_name='Студент')
-    task = models.ForeignKey(Task, models.PROTECT, db_column='task_id', related_name='submissions', verbose_name='Задание')
+    user = models.ForeignKey(User, models.PROTECT, db_column='user_id', related_name='submissions', verbose_name=_('Студент'))
+    task = models.ForeignKey(Task, models.PROTECT, db_column='task_id', related_name='submissions', verbose_name=_('Задание'))
     reviewer = models.ForeignKey(
         User,
         models.SET_NULL,
@@ -472,29 +473,29 @@ class Submission(AtomicModel):
         related_name='reviewed_submissions',
         blank=True,
         null=True,
-        verbose_name='Проверяющий'
+        verbose_name=_('Проверяющий')
     )
-    version = models.IntegerField('Попытка (версия)', default=1)
-    comment = models.TextField('Комментарий студента', blank=True, null=True)
-    solution_link = models.CharField('Ссылка на GitHub', max_length=500)
-    status = models.CharField('Статус', max_length=32, choices=SubmissionStatusChoices.choices, default=SubmissionStatusChoices.SENT)
-    was_revised = models.BooleanField('Была на доработке', default=False, db_default=False)
-    score = models.IntegerField('Баллы', blank=True, null=True)
-    reviewer_comment = models.TextField('Комментарий ревьюера', blank=True, null=True)
-    mentor_telegram_msg_id = models.CharField('ID сообщения ментора в TG', max_length=255, blank=True, null=True)
-    voice_feedback_url = models.CharField('Голосовой фидбек (file_id / URL)', max_length=500, blank=True, null=True)
-    ai_feedback = models.TextField('AI-разбор кода', blank=True, null=True)
-    ai_reviewed_at = models.DateTimeField('Дата AI-разбора', blank=True, null=True)
-    reviewed_at = models.DateTimeField('Дата проверки', blank=True, null=True)
-    created_at = models.DateTimeField('Дата отправки', default=timezone.now)
-    updated_at = models.DateTimeField('Дата обновления', default=timezone.now)
+    version = models.IntegerField(_('Попытка (версия)'), default=1)
+    comment = models.TextField(_('Комментарий студента'), blank=True, null=True)
+    solution_link = models.CharField(_('Ссылка на GitHub'), max_length=500)
+    status = models.CharField(_('Статус'), max_length=32, choices=SubmissionStatusChoices.choices, default=SubmissionStatusChoices.SENT)
+    was_revised = models.BooleanField(_('Была на доработке'), default=False, db_default=False)
+    score = models.IntegerField(_('Баллы'), blank=True, null=True)
+    reviewer_comment = models.TextField(_('Комментарий ревьюера'), blank=True, null=True)
+    mentor_telegram_msg_id = models.CharField(_('ID сообщения ментора в TG'), max_length=255, blank=True, null=True)
+    voice_feedback_url = models.CharField(_('Голосовой фидбек (file_id / URL)'), max_length=500, blank=True, null=True)
+    ai_feedback = models.TextField(_('AI-разбор кода'), blank=True, null=True)
+    ai_reviewed_at = models.DateTimeField(_('Дата AI-разбора'), blank=True, null=True)
+    reviewed_at = models.DateTimeField(_('Дата проверки'), blank=True, null=True)
+    created_at = models.DateTimeField(_('Дата отправки'), default=timezone.now)
+    updated_at = models.DateTimeField(_('Дата обновления'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'Submission'
         constraints = [models.UniqueConstraint(fields=['user', 'task', 'version'], name='submission_attempt_unique')]
-        verbose_name = 'Сдача ДЗ'
-        verbose_name_plural = 'Проверка ДЗ'
+        verbose_name = _('Сдача ДЗ')
+        verbose_name_plural = _('Проверка ДЗ')
         ordering = ['-created_at']
 
     def save(self, *args, **kwargs):
@@ -508,32 +509,32 @@ class Submission(AtomicModel):
 
 
 class HackathonStatus(models.TextChoices):
-    UPCOMING = 'UPCOMING', 'Предстоящий'
-    ACTIVE = 'ACTIVE', 'Идёт'
-    JUDGING = 'JUDGING', 'На судействе'
-    FINISHED = 'FINISHED', 'Завершён'
+    UPCOMING = 'UPCOMING', _('Предстоящий')
+    ACTIVE = 'ACTIVE', _('Идёт')
+    JUDGING = 'JUDGING', _('На судействе')
+    FINISHED = 'FINISHED', _('Завершён')
 
 
 class Hackathon(AtomicModel):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    title = models.CharField('Название', max_length=255)
-    description = models.TextField('Описание', blank=True)
-    case_brief = models.TextField('ТЗ кейса')
-    allowed_groups = models.JSONField('Группы', default=list, blank=True,
-                                      help_text='JSON-массив названий групп. Пустой массив открывает хакатон всем.')
-    starts_at = models.DateTimeField('Начало')
-    ends_at = models.DateTimeField('Дедлайн')
-    prize_1_coins = models.PositiveIntegerField('Монеты за 1 место', default=0)
-    prize_2_coins = models.PositiveIntegerField('Монеты за 2 место', default=0)
-    prize_3_coins = models.PositiveIntegerField('Монеты за 3 место', default=0)
-    status = models.CharField('Статус', max_length=16, choices=HackathonStatus.choices, default=HackathonStatus.UPCOMING)
+    title = models.CharField(_('Название'), max_length=255)
+    description = models.TextField(_('Описание'), blank=True)
+    case_brief = models.TextField(_('ТЗ кейса'))
+    allowed_groups = models.JSONField(_('Группы'), default=list, blank=True,
+                                      help_text=_('JSON-массив названий групп. Пустой массив открывает хакатон всем.'))
+    starts_at = models.DateTimeField(_('Начало'))
+    ends_at = models.DateTimeField(_('Дедлайн'))
+    prize_1_coins = models.PositiveIntegerField(_('Монеты за 1 место'), default=0)
+    prize_2_coins = models.PositiveIntegerField(_('Монеты за 2 место'), default=0)
+    prize_3_coins = models.PositiveIntegerField(_('Монеты за 3 место'), default=0)
+    status = models.CharField(_('Статус'), max_length=16, choices=HackathonStatus.choices, default=HackathonStatus.UPCOMING)
 
     class Meta:
         managed = False
         db_table = 'Hackathon'
         ordering = ['-starts_at', 'id']
-        verbose_name = 'Хакатон'
-        verbose_name_plural = 'Хакатоны'
+        verbose_name = _('Хакатон')
+        verbose_name_plural = _('Хакатоны')
         constraints = [models.CheckConstraint(condition=models.Q(ends_at__gt=models.F('starts_at')), name='hackathon_valid_period')]
 
     def clean(self):
@@ -558,38 +559,38 @@ class Hackathon(AtomicModel):
 
 class HackathonTeam(AtomicModel):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    hackathon = models.ForeignKey(Hackathon, models.PROTECT, related_name='teams', verbose_name='Хакатон')
-    name = models.CharField('Название команды', max_length=100)
-    captain = models.ForeignKey(User, models.PROTECT, related_name='captained_hackathon_teams', verbose_name='Капитан')
-    members = models.ManyToManyField(User, related_name='hackathon_teams', verbose_name='Участники')
+    hackathon = models.ForeignKey(Hackathon, models.PROTECT, related_name='teams', verbose_name=_('Хакатон'))
+    name = models.CharField(_('Название команды'), max_length=100)
+    captain = models.ForeignKey(User, models.PROTECT, related_name='captained_hackathon_teams', verbose_name=_('Капитан'))
+    members = models.ManyToManyField(User, related_name='hackathon_teams', verbose_name=_('Участники'))
 
     class Meta:
         managed = False
         db_table = 'HackathonTeam'
         ordering = ['name', 'id']
-        verbose_name = 'Команда хакатона'
-        verbose_name_plural = 'Команды хакатонов'
+        verbose_name = _('Команда хакатона')
+        verbose_name_plural = _('Команды хакатонов')
 
     def __str__(self):
         return self.name
 
 
 class HackathonSubmission(AtomicModel):
-    team = models.OneToOneField(HackathonTeam, models.PROTECT, related_name='solution', verbose_name='Команда')
+    team = models.OneToOneField(HackathonTeam, models.PROTECT, related_name='solution', verbose_name=_('Команда'))
     github_url = models.URLField('GitHub', max_length=500)
-    deploy_url = models.URLField('Деплой', max_length=500)
-    pitch_note = models.TextField('Описание решения', blank=True)
-    mentor_score = models.PositiveSmallIntegerField('Оценка', null=True, blank=True, validators=[MaxValueValidator(100)])
-    mentor_comment = models.TextField('Комментарий ментора', blank=True)
-    place = models.PositiveSmallIntegerField('Место', null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(3)])
-    submitted_at = models.DateTimeField('Время отправки решения', default=timezone.now)
+    deploy_url = models.URLField(_('Деплой'), max_length=500)
+    pitch_note = models.TextField(_('Описание решения'), blank=True)
+    mentor_score = models.PositiveSmallIntegerField(_('Оценка'), null=True, blank=True, validators=[MaxValueValidator(100)])
+    mentor_comment = models.TextField(_('Комментарий ментора'), blank=True)
+    place = models.PositiveSmallIntegerField(_('Место'), null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(3)])
+    submitted_at = models.DateTimeField(_('Время отправки решения'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'HackathonSubmission'
         ordering = ['submitted_at', 'id']
-        verbose_name = 'Работа хакатона'
-        verbose_name_plural = 'Работы хакатонов'
+        verbose_name = _('Работа хакатона')
+        verbose_name_plural = _('Работы хакатонов')
         constraints = [
             models.CheckConstraint(condition=models.Q(mentor_score__isnull=True) | models.Q(mentor_score__range=(0, 100)),
                                    name='hackathon_mentor_score_range'),
@@ -604,19 +605,19 @@ class HackathonSubmission(AtomicModel):
 class ScoreAdjustment(AtomicModel):
     idempotency_key = models.CharField(max_length=128, unique=True, null=True, blank=True)
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    user = models.ForeignKey(User, models.PROTECT, db_column='user_id', related_name='score_adjustments', verbose_name='Студент')
-    admin = models.ForeignKey(User, models.PROTECT, db_column='admin_id', related_name='given_adjustments', verbose_name='Администратор')
-    amount = models.IntegerField('Изменение баллов (+/-)')
-    counts_toward_score = models.BooleanField('Учитывается в рейтинге', default=True, db_default=True, editable=False)
-    reason = models.TextField('Причина')
-    month = models.IntegerField('Месяц', default=1)
-    created_at = models.DateTimeField('Дата начисления', default=timezone.now)
+    user = models.ForeignKey(User, models.PROTECT, db_column='user_id', related_name='score_adjustments', verbose_name=_('Студент'))
+    admin = models.ForeignKey(User, models.PROTECT, db_column='admin_id', related_name='given_adjustments', verbose_name=_('Администратор'))
+    amount = models.IntegerField(_('Изменение баллов (+/-)'))
+    counts_toward_score = models.BooleanField(_('Учитывается в рейтинге'), default=True, db_default=True, editable=False)
+    reason = models.TextField(_('Причина'))
+    month = models.IntegerField(_('Месяц'), default=1)
+    created_at = models.DateTimeField(_('Дата начисления'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'ScoreAdjustment'
-        verbose_name = 'Корректировка баллов'
-        verbose_name_plural = 'Бонусы и штрафы'
+        verbose_name = _('Корректировка баллов')
+        verbose_name_plural = _('Бонусы и штрафы')
         ordering = ['-created_at']
 
     def __str__(self):
@@ -627,41 +628,41 @@ class ScoreAdjustment(AtomicModel):
 
 class Achievement(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    code = models.CharField('Код ачивки', max_length=128, unique=True)
-    title = models.CharField('Название', max_length=255)
-    description = models.TextField('Описание')
+    code = models.CharField(_('Код ачивки'), max_length=128, unique=True)
+    title = models.CharField(_('Название'), max_length=255)
+    description = models.TextField(_('Описание'))
     icon_url = models.TextField(
-        'Иконка (URL / Data URI)',
+        _('Иконка (URL / Data URI)'),
         default='/api/v1/media/presets/icons/trophy.svg',
     )
     category = models.CharField(
-        'Категория',
+        _('Категория'),
         max_length=128,
         choices=AchievementCategoryChoices.choices,
         default=AchievementCategoryChoices.TASKS,
     )
     trigger_type = models.CharField(
-        'Тип триггера (правило)',
+        _('Тип триггера (правило)'),
         max_length=64,
         choices=TriggerTypeChoices.choices,
         default=TriggerTypeChoices.MANUAL,
     )
     threshold = models.IntegerField(
-        'Порог срабатывания (X)',
+        _('Порог срабатывания (X)'),
         blank=True,
         null=True,
-        help_text='Числовое значение для триггеров баллов и заданий (например: 100 для баллов или 5 для ДЗ). Для MANUAL / ON_REGISTER / EASTER_EGG оставьте пустым.',
+        help_text=_('Числовое значение для триггеров баллов и заданий (например: 100 для баллов или 5 для ДЗ). Для MANUAL / ON_REGISTER / EASTER_EGG оставьте пустым.'),
     )
-    points = models.IntegerField('Очки за ачивку (+pts)', default=10)
-    criteria = models.TextField('Критерий получения (текст для студента)', blank=True, null=True)
-    is_active = models.BooleanField('Активна', default=True)
-    created_at = models.DateTimeField('Дата создания', default=timezone.now)
+    points = models.IntegerField(_('Очки за ачивку (+pts)'), default=10)
+    criteria = models.TextField(_('Критерий получения (текст для студента)'), blank=True, null=True)
+    is_active = models.BooleanField(_('Активна'), default=True)
+    created_at = models.DateTimeField(_('Дата создания'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'Achievement'
-        verbose_name = 'Достижение (Ачивка)'
-        verbose_name_plural = 'Каталог ачивок'
+        verbose_name = _('Достижение (Ачивка)')
+        verbose_name_plural = _('Каталог ачивок')
         ordering = ['created_at']
 
     def __str__(self):
@@ -670,16 +671,16 @@ class Achievement(models.Model):
 
 class UserAchievement(AtomicModel):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    user = models.ForeignKey(User, models.PROTECT, db_column='user_id', related_name='user_achievements', verbose_name='Студент')
-    achievement = models.ForeignKey(Achievement, models.PROTECT, db_column='achievement_id', related_name='user_achievements', verbose_name='Достижение')
-    awarded_at = models.DateTimeField('Дата награждения', default=timezone.now)
+    user = models.ForeignKey(User, models.PROTECT, db_column='user_id', related_name='user_achievements', verbose_name=_('Студент'))
+    achievement = models.ForeignKey(Achievement, models.PROTECT, db_column='achievement_id', related_name='user_achievements', verbose_name=_('Достижение'))
+    awarded_at = models.DateTimeField(_('Дата награждения'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'UserAchievement'
         unique_together = (('user', 'achievement'),)
-        verbose_name = 'Выданная ачивка'
-        verbose_name_plural = 'Выданные ачивки'
+        verbose_name = _('Выданная ачивка')
+        verbose_name_plural = _('Выданные ачивки')
         ordering = ['-awarded_at']
 
     def __str__(self):
@@ -688,19 +689,19 @@ class UserAchievement(AtomicModel):
 
 class MonthlyScoreArchive(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    user = models.ForeignKey(User, models.PROTECT, db_column='user_id', related_name='monthly_archives', verbose_name='Студент')
-    month = models.IntegerField('Месяц')
-    final_score = models.IntegerField('Итоговый балл')
-    tasks_accepted_count = models.IntegerField('Принято задач')
-    final_rank = models.IntegerField('Итоговое место')
-    archived_at = models.DateTimeField('Дата архивации', default=timezone.now)
+    user = models.ForeignKey(User, models.PROTECT, db_column='user_id', related_name='monthly_archives', verbose_name=_('Студент'))
+    month = models.IntegerField(_('Месяц'))
+    final_score = models.IntegerField(_('Итоговый балл'))
+    tasks_accepted_count = models.IntegerField(_('Принято задач'))
+    final_rank = models.IntegerField(_('Итоговое место'))
+    archived_at = models.DateTimeField(_('Дата архивации'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'MonthlyScoreArchive'
         unique_together = (('user', 'month'),)
-        verbose_name = 'Архив рейтинга месяца'
-        verbose_name_plural = 'Архивы рейтинга по месяцам'
+        verbose_name = _('Архив рейтинга месяца')
+        verbose_name_plural = _('Архивы рейтинга по месяцам')
         ordering = ['-month', 'final_rank']
 
     def __str__(self):
@@ -709,18 +710,18 @@ class MonthlyScoreArchive(models.Model):
 
 class MediaAsset(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    kind = models.CharField('Тип медиа (AVATAR / BANNER / ICON)', max_length=64, default='GENERAL')
-    mime_type = models.CharField('MIME-тип', max_length=128)
-    data = models.BinaryField('Бинарные данные (WebP / SVG)')
-    size_bytes = models.IntegerField('Размер (байт)')
-    owner_id = models.CharField('ID владельца (User ID)', max_length=64, blank=True, null=True)
-    created_at = models.DateTimeField('Дата загрузки', default=timezone.now)
+    kind = models.CharField(_('Тип медиа (AVATAR / BANNER / ICON)'), max_length=64, default='GENERAL')
+    mime_type = models.CharField(_('MIME-тип'), max_length=128)
+    data = models.BinaryField(_('Бинарные данные (WebP / SVG)'))
+    size_bytes = models.IntegerField(_('Размер (байт)'))
+    owner_id = models.CharField(_('ID владельца (User ID)'), max_length=64, blank=True, null=True)
+    created_at = models.DateTimeField(_('Дата загрузки'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'MediaAsset'
-        verbose_name = 'Медиа-ассет (PostgreSQL)'
-        verbose_name_plural = 'Медиа-ассеты (PostgreSQL)'
+        verbose_name = _('Медиа-ассет (PostgreSQL)')
+        verbose_name_plural = _('Медиа-ассеты (PostgreSQL)')
         ordering = ['-created_at']
 
     def __str__(self):
@@ -741,8 +742,8 @@ class SubscriptionGrant(models.Model):
     class Meta:
         managed = False
         db_table = 'SubscriptionGrant'
-        verbose_name = 'Доступ к платформе'
-        verbose_name_plural = 'Доступ к платформе'
+        verbose_name = _('Доступ к платформе')
+        verbose_name_plural = _('Доступ к платформе')
 
     def __str__(self):
         return '@' + self.telegram_username
@@ -786,50 +787,53 @@ class TelegramUpdate(models.Model):
 
 class TelegramOutbox(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid)
-    dedupe_key = models.CharField(max_length=128, unique=True)
-    chat_id = models.CharField(max_length=64)
-    payload = models.JSONField(default=dict)
-    status = models.CharField(max_length=16, default='pending', db_index=True)
-    attempts = models.IntegerField(default=0)
-    available_at = models.DateTimeField(default=timezone.now, db_index=True)
-    last_error = models.CharField(max_length=255, blank=True)
-    created_at = models.DateTimeField(default=timezone.now)
+    dedupe_key = models.CharField(_('Ключ дедупликации'), max_length=128, unique=True)
+    chat_id = models.CharField(_('ID чата Telegram'), max_length=64)
+    payload = models.JSONField(_('Данные сообщения'), default=dict)
+    status = models.CharField(_('Статус'), max_length=16, default='pending', db_index=True)
+    attempts = models.IntegerField(_('Попытки'), default=0)
+    available_at = models.DateTimeField(_('Доступно с'), default=timezone.now, db_index=True)
+    last_error = models.CharField(_('Последняя ошибка'), max_length=255, blank=True)
+    created_at = models.DateTimeField(_('Создано'), default=timezone.now)
+
     class Meta:
         managed = False
         db_table = 'TelegramOutbox'
+        verbose_name = _('Сообщение Telegram')
+        verbose_name_plural = _('Очередь Telegram')
 
 
 class ShopItemTypeChoices(models.TextChoices):
-    PHYSICAL = 'PHYSICAL', 'Физический товар (PHYSICAL)'
-    STREAK_FREEZE = 'STREAK_FREEZE', 'Щит заморозки стрика (STREAK_FREEZE)'
-    DEADLINE_EXTEND = 'DEADLINE_EXTEND', 'Купон продления дедлайна (DEADLINE_EXTEND)'
-    AVATAR_FRAME = 'AVATAR_FRAME', 'Рамка аватара (AVATAR_FRAME)'
+    PHYSICAL = 'PHYSICAL', _('Физический товар (PHYSICAL)')
+    STREAK_FREEZE = 'STREAK_FREEZE', _('Щит заморозки стрика (STREAK_FREEZE)')
+    DEADLINE_EXTEND = 'DEADLINE_EXTEND', _('Купон продления дедлайна (DEADLINE_EXTEND)')
+    AVATAR_FRAME = 'AVATAR_FRAME', _('Рамка аватара (AVATAR_FRAME)')
 
 
 class ShopProduct(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    title = models.CharField('Название', max_length=255, unique=True)
-    description = models.TextField('Описание', blank=True)
-    price_som = models.PositiveIntegerField('Цена в сомах')
-    price_coins = models.PositiveIntegerField('Цена в баллах')
-    image_url = models.CharField('URL изображения', max_length=500, blank=True)
-    stock = models.PositiveIntegerField('Остаток', default=0)
-    is_active = models.BooleanField('Активен', default=True)
-    order = models.PositiveIntegerField('Порядок', default=0)
+    title = models.CharField(_('Название'), max_length=255, unique=True)
+    description = models.TextField(_('Описание'), blank=True)
+    price_som = models.PositiveIntegerField(_('Цена в сомах'))
+    price_coins = models.PositiveIntegerField(_('Цена в баллах'))
+    image_url = models.CharField(_('URL изображения'), max_length=500, blank=True)
+    stock = models.PositiveIntegerField(_('Остаток'), default=0)
+    is_active = models.BooleanField(_('Активен'), default=True)
+    order = models.PositiveIntegerField(_('Порядок'), default=0)
     item_type = models.CharField(
-        'Тип товара',
+        _('Тип товара'),
         max_length=32,
         choices=ShopItemTypeChoices.choices,
         default=ShopItemTypeChoices.PHYSICAL,
         db_default='PHYSICAL',
     )
-    metadata = models.JSONField('Метаданные', default=dict, blank=True)
+    metadata = models.JSONField(_('Метаданные'), default=dict, blank=True)
 
     class Meta:
         managed = False
         db_table = 'ShopProduct'
-        verbose_name = 'Товар магазина мерча'
-        verbose_name_plural = 'Магазин мерча (Товары)'
+        verbose_name = _('Товар магазина мерча')
+        verbose_name_plural = _('Магазин мерча (Товары)')
         ordering = ('order', 'title')
 
     def __str__(self):
@@ -837,28 +841,28 @@ class ShopProduct(models.Model):
 
 
 class ShopOrderStatus(models.TextChoices):
-    PENDING = 'PENDING', 'Ожидает'
-    COMPLETED = 'COMPLETED', 'Выдан'
-    CANCELLED = 'CANCELLED', 'Отменён'
+    PENDING = 'PENDING', _('Ожидает')
+    COMPLETED = 'COMPLETED', _('Выдан')
+    CANCELLED = 'CANCELLED', _('Отменён')
 
 
 class ShopOrder(models.Model):
 
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    user = models.ForeignKey(User, models.PROTECT, related_name='shop_orders', verbose_name='Студент')
-    product = models.ForeignKey(ShopProduct, models.PROTECT, verbose_name='Товар')
-    price_coins = models.PositiveIntegerField('Списано баллов')
-    status = models.CharField('Статус', max_length=16, choices=ShopOrderStatus.choices, default=ShopOrderStatus.PENDING)
-    comment = models.CharField('Комментарий', max_length=500, blank=True)
-    created_at = models.DateTimeField('Дата заказа', default=timezone.now)
-    processed_by = models.CharField('Обработал', max_length=150, blank=True)
-    processed_at = models.DateTimeField('Дата обработки', null=True, blank=True)
+    user = models.ForeignKey(User, models.PROTECT, related_name='shop_orders', verbose_name=_('Студент'))
+    product = models.ForeignKey(ShopProduct, models.PROTECT, verbose_name=_('Товар'))
+    price_coins = models.PositiveIntegerField(_('Списано баллов'))
+    status = models.CharField(_('Статус'), max_length=16, choices=ShopOrderStatus.choices, default=ShopOrderStatus.PENDING)
+    comment = models.CharField(_('Комментарий'), max_length=500, blank=True)
+    created_at = models.DateTimeField(_('Дата заказа'), default=timezone.now)
+    processed_by = models.CharField(_('Обработал'), max_length=150, blank=True)
+    processed_at = models.DateTimeField(_('Дата обработки'), null=True, blank=True)
 
     class Meta:
         managed = False
         db_table = 'ShopOrder'
-        verbose_name = 'Заказ мерча'
-        verbose_name_plural = 'Заказы мерча'
+        verbose_name = _('Заказ мерча')
+        verbose_name_plural = _('Заказы мерча')
         ordering = ('-created_at', '-id')
         constraints = [
             models.CheckConstraint(condition=models.Q(status__in=ShopOrderStatus.values),
@@ -867,44 +871,44 @@ class ShopOrder(models.Model):
 
 
 class SettingTypeChoices(models.TextChoices):
-    STRING = 'string', 'Строка (string)'
-    INT = 'int', 'Целое число (int)'
-    BOOL = 'bool', 'Флаг true/false (bool)'
+    STRING = 'string', _('Строка (string)')
+    INT = 'int', _('Целое число (int)')
+    BOOL = 'bool', _('Флаг true/false (bool)')
     JSON = 'json', 'JSON'
-    TEXT = 'text', 'Многострочный текст (text)'
+    TEXT = 'text', _('Многострочный текст (text)')
 
 
 class SettingCategoryChoices(models.TextChoices):
-    BRANDING = 'branding', 'Брендинг и ссылки'
-    GAMIFICATION = 'gamification', 'Геймификация и обучение'
-    ACCESS = 'access', 'Регистрация и доступы'
-    TELEGRAM = 'telegram', 'Telegram и шаблоны'
+    BRANDING = 'branding', _('Брендинг и ссылки')
+    GAMIFICATION = 'gamification', _('Геймификация и обучение')
+    ACCESS = 'access', _('Регистрация и доступы')
+    TELEGRAM = 'telegram', _('Telegram и шаблоны')
 
 
 class PlatformSetting(models.Model):
-    key = models.CharField('Ключ', max_length=100, unique=True, db_index=True)
-    value = models.TextField('Значение', blank=True, default='')
+    key = models.CharField(_('Ключ'), max_length=100, unique=True, db_index=True)
+    value = models.TextField(_('Значение'), blank=True, default='')
     value_type = models.CharField(
-        'Тип',
+        _('Тип'),
         max_length=16,
         choices=SettingTypeChoices.choices,
         default=SettingTypeChoices.STRING,
     )
     category = models.CharField(
-        'Категория',
+        _('Категория'),
         max_length=32,
         choices=SettingCategoryChoices.choices,
         default=SettingCategoryChoices.BRANDING,
     )
-    description = models.CharField('Описание', max_length=500, blank=True, default='')
-    is_public = models.BooleanField('Публичная (отдаётся в API)', default=False)
-    updated_at = models.DateTimeField('Обновлено', auto_now=True)
+    description = models.CharField(_('Описание'), max_length=500, blank=True, default='')
+    is_public = models.BooleanField(_('Публичная (отдаётся в API)'), default=False)
+    updated_at = models.DateTimeField(_('Обновлено'), auto_now=True)
 
     class Meta:
         managed = True
         db_table = 'PlatformSetting'
-        verbose_name = 'Настройка платформы'
-        verbose_name_plural = 'Настройки платформы'
+        verbose_name = _('Настройка платформы')
+        verbose_name_plural = _('Настройки платформы')
         ordering = ('category', 'key')
 
     def clean(self):
@@ -919,27 +923,27 @@ class PlatformSetting(models.Model):
 class AuthVignette(PlatformSetting):
     class Meta:
         proxy = True
-        verbose_name = 'Виньетка входа / регистрации'
-        verbose_name_plural = 'Виньетки (Вход / Регистрация)'
+        verbose_name = _('Виньетка входа / регистрации')
+        verbose_name_plural = _('Виньетки (Вход / Регистрация)')
 
 
 class AuthVignetteItem(models.Model):
     class Screen(models.TextChoices):
-        REGISTER = 'REGISTER', 'Регистрация'
-        LOGIN = 'LOGIN', 'Вход'
-        BOTH = 'BOTH', 'Оба экрана'
+        REGISTER = 'REGISTER', _('Регистрация')
+        LOGIN = 'LOGIN', _('Вход')
+        BOTH = 'BOTH', _('Оба экрана')
 
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    screen = models.CharField('Экран', max_length=8, choices=Screen.choices, default=Screen.REGISTER)
+    screen = models.CharField(_('Экран'), max_length=8, choices=Screen.choices, default=Screen.REGISTER)
     # MediaAsset is bootstrapped separately from Django migrations.
     media_asset = models.ForeignKey(MediaAsset, on_delete=models.SET_NULL, null=True, blank=True, db_constraint=False)
-    quote = models.TextField('Цитата', blank=True)
-    is_active = models.BooleanField('Активна', default=True)
+    quote = models.TextField(_('Цитата'), blank=True)
+    is_active = models.BooleanField(_('Активна'), default=True)
 
     class Meta:
         ordering = ('screen', 'id')
-        verbose_name = 'Карточка виньетки'
-        verbose_name_plural = 'Виньетки (Вход / Регистрация)'
+        verbose_name = _('Карточка виньетки')
+        verbose_name_plural = _('Виньетки (Вход / Регистрация)')
 
 
 # --- Geeks Wave 1 Port Models ---
@@ -949,8 +953,8 @@ class StaffGroupAssignment(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='group_assignments', db_column='user_id')
     group = models.ForeignKey(StudyGroup, on_delete=models.CASCADE, related_name='staff_assignments', db_column='group_id')
-    role = models.CharField('Роль в группе', max_length=32, choices=RoleChoices.choices)
-    created_at = models.DateTimeField('Дата назначения', default=timezone.now)
+    role = models.CharField(_('Роль в группе'), max_length=32, choices=RoleChoices.choices)
+    created_at = models.DateTimeField(_('Дата назначения'), default=timezone.now)
 
     class Meta:
         managed = False
@@ -958,17 +962,17 @@ class StaffGroupAssignment(models.Model):
         constraints = [
             models.UniqueConstraint(fields=('user', 'group', 'role'), name='staff_group_assignment_unique'),
         ]
-        verbose_name = 'Назначение сотрудника на группу'
-        verbose_name_plural = 'Назначения сотрудников на группы'
+        verbose_name = _('Назначение сотрудника на группу')
+        verbose_name_plural = _('Назначения сотрудников на группы')
 
 
 class GeekCoinMonthAllowance(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='geekcoin_allowances', db_column='user_id')
-    year_month = models.CharField('Месяц (YYYY-MM)', max_length=7)
-    transfers_limit = models.PositiveSmallIntegerField('Лимит переводов', default=4)
-    transfers_used = models.PositiveSmallIntegerField('Использовано переводов', default=0)
-    nominal_amount = models.IntegerField('Номинал перевода', default=200)
+    year_month = models.CharField(_('Месяц (YYYY-MM)'), max_length=7)
+    transfers_limit = models.PositiveSmallIntegerField(_('Лимит переводов'), default=4)
+    transfers_used = models.PositiveSmallIntegerField(_('Использовано переводов'), default=0)
+    nominal_amount = models.IntegerField(_('Номинал перевода'), default=200)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
 
@@ -983,107 +987,113 @@ class GeekCoinMonthAllowance(models.Model):
 class MentorAccount(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
     mentor = models.OneToOneField(User, on_delete=models.CASCADE, related_name='mentor_account', db_column='mentor_id')
-    qr_token = models.CharField('QR-токен ментора', max_length=64, unique=True)
-    balance = models.IntegerField('Текущий баланс (GeekCoins)', default=0)
-    total_earned = models.IntegerField('Всего начислено', default=0)
-    total_paid_out = models.IntegerField('Всего выплачено', default=0)
+    qr_token = models.CharField(_('QR-токен ментора'), max_length=64, unique=True)
+    balance = models.IntegerField(_('Текущий баланс (GeekCoins)'), default=0)
+    total_earned = models.IntegerField(_('Всего начислено'), default=0)
+    total_paid_out = models.IntegerField(_('Всего выплачено'), default=0)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'MentorAccount'
-        verbose_name = 'Лицевой счёт ментора'
-        verbose_name_plural = 'Лицевые счета менторов'
+        verbose_name = _('Лицевой счёт ментора')
+        verbose_name_plural = _('Лицевые счета менторов')
 
 
 class GeekCoinTransactionType(models.TextChoices):
-    TRANSFER_IN = 'TRANSFER_IN', 'Перевод от ученика (TRANSFER_IN)'
-    BONUS = 'BONUS', 'Бонус (BONUS)'
-    PAYOUT = 'PAYOUT', 'Выплата (PAYOUT)'
+    TRANSFER_IN = 'TRANSFER_IN', _('Перевод от ученика (TRANSFER_IN)')
+    BONUS = 'BONUS', _('Бонус (BONUS)')
+    PAYOUT = 'PAYOUT', _('Выплата (PAYOUT)')
 
 
 class ScheduleLessonType(models.TextChoices):
-    OFFLINE = 'OFFLINE', 'Оффлайн'
-    ONLINE = 'ONLINE', 'Онлайн'
+    OFFLINE = 'OFFLINE', _('Оффлайн')
+    ONLINE = 'ONLINE', _('Онлайн')
 
 
 class ScheduleSession(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    group = models.ForeignKey(StudyGroup, on_delete=models.CASCADE, related_name='schedule_sessions', db_column='group_id')
-    lesson = models.ForeignKey(Lesson, on_delete=models.SET_NULL, null=True, blank=True, related_name='schedule_sessions', db_column='lesson_id')
-    title = models.CharField('Название занятия', max_length=255)
-    month = models.IntegerField('Месяц', default=1)
-    lesson_number = models.IntegerField('Номер урока', default=1)
-    starts_at = models.DateTimeField('Начало занятия')
-    ends_at = models.DateTimeField('Окончание занятия', null=True, blank=True)
-    room = models.CharField('Аудитория', max_length=64, blank=True, default='')
-    floor = models.CharField('Этаж', max_length=32, blank=True, default='')
-    lesson_type = models.CharField('Формат', max_length=16, choices=ScheduleLessonType.choices, default=ScheduleLessonType.OFFLINE)
-    stream_url = models.CharField('Ссылка на стрим', max_length=500, blank=True, default='')
-    qr_token = models.CharField('QR-токен посещаемости', max_length=64, unique=True)
-    qr_expires_at = models.DateTimeField('Срок действия QR', null=True, blank=True)
-    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_sessions', db_column='created_by_id')
-    created_at = models.DateTimeField(default=timezone.now)
+    group = models.ForeignKey(StudyGroup, on_delete=models.CASCADE, related_name='schedule_sessions', db_column='group_id', verbose_name=_('Группа'))
+    lesson = models.ForeignKey(Lesson, on_delete=models.SET_NULL, null=True, blank=True, related_name='schedule_sessions', db_column='lesson_id', verbose_name=_('Урок'))
+    title = models.CharField(_('Название занятия'), max_length=255)
+    month = models.IntegerField(_('Месяц'), default=1)
+    lesson_number = models.IntegerField(_('Номер урока'), default=1)
+    starts_at = models.DateTimeField(_('Начало занятия'))
+    ends_at = models.DateTimeField(_('Окончание занятия'), null=True, blank=True)
+    room = models.CharField(_('Аудитория'), max_length=64, blank=True, default='')
+    floor = models.CharField(_('Этаж'), max_length=32, blank=True, default='')
+    lesson_type = models.CharField(_('Формат'), max_length=16, choices=ScheduleLessonType.choices, default=ScheduleLessonType.OFFLINE)
+    stream_url = models.CharField(_('Ссылка на стрим'), max_length=500, blank=True, default='')
+    qr_token = models.CharField(_('QR-токен посещаемости'), max_length=64, unique=True)
+    qr_expires_at = models.DateTimeField(_('Срок действия QR'), null=True, blank=True)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_sessions', db_column='created_by_id', verbose_name=_('Создал'))
+    created_at = models.DateTimeField(_('Создано'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'ScheduleSession'
         ordering = ['starts_at']
+        verbose_name = _('Занятие расписания')
+        verbose_name_plural = _('Расписание занятий')
 
 
 class HelpRequestStatus(models.TextChoices):
-    OPEN = 'OPEN', 'Открыт'
-    IN_PROGRESS = 'IN_PROGRESS', 'В работе'
-    RESOLVED = 'RESOLVED', 'Решён'
-    CANCELLED = 'CANCELLED', 'Отменён'
+    OPEN = 'OPEN', _('Открыт')
+    IN_PROGRESS = 'IN_PROGRESS', _('В работе')
+    RESOLVED = 'RESOLVED', _('Решён')
+    CANCELLED = 'CANCELLED', _('Отменён')
 
 
 class HelpRequest(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='help_requests', db_column='student_id')
-    mentor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='assigned_help_requests', db_column='mentor_id')
-    group = models.ForeignKey(StudyGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name='help_requests', db_column='group_id')
-    task = models.ForeignKey(Task, on_delete=models.SET_NULL, null=True, blank=True, related_name='help_requests', db_column='task_id')
-    lesson = models.ForeignKey(Lesson, on_delete=models.SET_NULL, null=True, blank=True, related_name='help_requests', db_column='lesson_id')
-    title = models.CharField('Тема вопроса', max_length=255)
-    description = models.TextField('Описание проблемы', blank=True, default='')
-    status = models.CharField('Статус', max_length=24, choices=HelpRequestStatus.choices, default=HelpRequestStatus.OPEN)
-    reward_amount = models.IntegerField('Вознаграждение (GeekCoins)', default=200)
-    geekcoin_tx_id = models.CharField('ID транзакции', max_length=64, blank=True, null=True)
-    created_at = models.DateTimeField(default=timezone.now)
-    updated_at = models.DateTimeField(default=timezone.now)
-    resolved_at = models.DateTimeField(null=True, blank=True)
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='help_requests', db_column='student_id', verbose_name=_('Студент'))
+    mentor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='assigned_help_requests', db_column='mentor_id', verbose_name=_('Ментор'))
+    group = models.ForeignKey(StudyGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name='help_requests', db_column='group_id', verbose_name=_('Группа'))
+    task = models.ForeignKey(Task, on_delete=models.SET_NULL, null=True, blank=True, related_name='help_requests', db_column='task_id', verbose_name=_('Задание'))
+    lesson = models.ForeignKey(Lesson, on_delete=models.SET_NULL, null=True, blank=True, related_name='help_requests', db_column='lesson_id', verbose_name=_('Урок'))
+    title = models.CharField(_('Тема вопроса'), max_length=255)
+    description = models.TextField(_('Описание проблемы'), blank=True, default='')
+    status = models.CharField(_('Статус'), max_length=24, choices=HelpRequestStatus.choices, default=HelpRequestStatus.OPEN)
+    reward_amount = models.IntegerField(_('Вознаграждение (GeekCoins)'), default=200)
+    geekcoin_tx_id = models.CharField(_('ID транзакции'), max_length=64, blank=True, null=True)
+    created_at = models.DateTimeField(_('Создано'), default=timezone.now)
+    updated_at = models.DateTimeField(_('Обновлено'), default=timezone.now)
+    resolved_at = models.DateTimeField(_('Решено'), null=True, blank=True)
 
     class Meta:
         managed = False
         db_table = 'HelpRequest'
         ordering = ['-created_at']
+        verbose_name = _('Запрос помощи')
+        verbose_name_plural = _('Запросы помощи')
 
 
 class GeekCoinTransaction(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    tx_type = models.CharField('Тип операции', max_length=24, choices=GeekCoinTransactionType.choices)
-    mentor_account = models.ForeignKey(MentorAccount, on_delete=models.CASCADE, related_name='transactions', db_column='mentor_account_id')
-    from_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='sent_geekcoin_transactions', db_column='from_user_id')
-    performed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='performed_geekcoin_transactions', db_column='performed_by_id')
-    help_request = models.ForeignKey(HelpRequest, on_delete=models.SET_NULL, null=True, blank=True, related_name='geekcoin_transactions', db_column='help_request_id')
-    amount = models.IntegerField('Сумма (GeekCoins)')
-    year_month = models.CharField('Месяц (YYYY-MM)', max_length=7)
-    idempotency_key = models.CharField(max_length=128, unique=True, null=True, blank=True)
-    comment = models.TextField('Комментарий', blank=True, default='')
-    created_at = models.DateTimeField(default=timezone.now)
+    tx_type = models.CharField(_('Тип операции'), max_length=24, choices=GeekCoinTransactionType.choices)
+    mentor_account = models.ForeignKey(MentorAccount, on_delete=models.CASCADE, related_name='transactions', db_column='mentor_account_id', verbose_name=_('Счёт ментора'))
+    from_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='sent_geekcoin_transactions', db_column='from_user_id', verbose_name=_('Отправитель'))
+    performed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='performed_geekcoin_transactions', db_column='performed_by_id', verbose_name=_('Выполнил'))
+    help_request = models.ForeignKey(HelpRequest, on_delete=models.SET_NULL, null=True, blank=True, related_name='geekcoin_transactions', db_column='help_request_id', verbose_name=_('Запрос помощи'))
+    amount = models.IntegerField(_('Сумма (GeekCoins)'))
+    year_month = models.CharField(_('Месяц (YYYY-MM)'), max_length=7)
+    idempotency_key = models.CharField(_('Ключ идемпотентности'), max_length=128, unique=True, null=True, blank=True)
+    comment = models.TextField(_('Комментарий'), blank=True, default='')
+    created_at = models.DateTimeField(_('Создано'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'GeekCoinTransaction'
         ordering = ['-created_at']
+        verbose_name = _('Транзакция GeekCoin')
+        verbose_name_plural = _('Транзакции GeekCoin')
 
 
 class AttendanceStatus(models.TextChoices):
-    OFFLINE = '1', 'Оффлайн (1)'
-    ONLINE = 'ONLINE', 'Онлайн'
-    ABSENT = '0', 'Пропуск (0)'
+    OFFLINE = '1', _('Оффлайн (1)')
+    ONLINE = 'ONLINE', _('Онлайн')
+    ABSENT = '0', _('Пропуск (0)')
 
 
 class AttendanceRecord(models.Model):
@@ -1092,10 +1102,10 @@ class AttendanceRecord(models.Model):
     group = models.ForeignKey(StudyGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name='attendance_records', db_column='group_id')
     lesson = models.ForeignKey(Lesson, on_delete=models.SET_NULL, null=True, blank=True, related_name='attendance_records', db_column='lesson_id')
     schedule_session = models.ForeignKey(ScheduleSession, on_delete=models.SET_NULL, null=True, blank=True, related_name='attendance_records', db_column='schedule_session_id')
-    month = models.IntegerField('Месяц', default=1)
-    lesson_number = models.IntegerField('Урок №', default=1)
-    status = models.CharField('Статус', max_length=16, choices=AttendanceStatus.choices, default=AttendanceStatus.OFFLINE)
-    marked_via_qr = models.BooleanField('Через QR', default=False)
+    month = models.IntegerField(_('Месяц'), default=1)
+    lesson_number = models.IntegerField(_('Урок №'), default=1)
+    status = models.CharField(_('Статус'), max_length=16, choices=AttendanceStatus.choices, default=AttendanceStatus.OFFLINE)
+    marked_via_qr = models.BooleanField(_('Через QR'), default=False)
     marked_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='marked_attendance_records', db_column='marked_by_id')
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
@@ -1111,8 +1121,8 @@ class AttendanceRecord(models.Model):
 class StandUpScore(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='standup_scores', db_column='user_id')
-    month = models.IntegerField('Месяц', default=1)
-    score = models.IntegerField('Баллы StandUp', default=0)
+    month = models.IntegerField(_('Месяц'), default=1)
+    score = models.IntegerField(_('Баллы StandUp'), default=0)
     updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='updated_standup_scores', db_column='updated_by_id')
     updated_at = models.DateTimeField(default=timezone.now)
 
@@ -1127,10 +1137,10 @@ class StandUpScore(models.Model):
 class ControlWorkScore(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='control_work_scores', db_column='user_id')
-    month = models.IntegerField('Месяц', default=1)
-    work_number = models.PositiveSmallIntegerField('Контрольная №', default=1)
-    score = models.IntegerField('Балл', default=0)
-    comment = models.TextField('Комментарий', blank=True, default='')
+    month = models.IntegerField(_('Месяц'), default=1)
+    work_number = models.PositiveSmallIntegerField(_('Контрольная №'), default=1)
+    score = models.IntegerField(_('Балл'), default=0)
+    comment = models.TextField(_('Комментарий'), blank=True, default='')
     graded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='graded_control_works', db_column='graded_by_id')
     updated_at = models.DateTimeField(default=timezone.now)
 
@@ -1144,25 +1154,27 @@ class ControlWorkScore(models.Model):
 
 class DiscountRegulation(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    amount_som = models.IntegerField('Сумма скидки (сом)')
-    min_hw_point = models.IntegerField('Мин. баллы за ДЗ')
-    max_hw_point = models.IntegerField('Макс. баллы за ДЗ')
-    min_test_point = models.IntegerField('Мин. баллы за контрольные')
-    max_test_point = models.IntegerField('Макс. баллы за контрольные')
-    min_attendance_count = models.IntegerField('Мин. кол-во посещений')
-    is_active = models.BooleanField('Активно', default=True)
-    order = models.IntegerField('Порядок', default=1)
+    amount_som = models.IntegerField(_('Сумма скидки (сом)'))
+    min_hw_point = models.IntegerField(_('Мин. баллы за ДЗ'))
+    max_hw_point = models.IntegerField(_('Макс. баллы за ДЗ'))
+    min_test_point = models.IntegerField(_('Мин. баллы за контрольные'))
+    max_test_point = models.IntegerField(_('Макс. баллы за контрольные'))
+    min_attendance_count = models.IntegerField(_('Мин. кол-во посещений'))
+    is_active = models.BooleanField(_('Активно'), default=True)
+    order = models.IntegerField(_('Порядок'), default=1)
 
     class Meta:
         managed = False
         db_table = 'DiscountRegulation'
         ordering = ['-amount_som', 'order']
+        verbose_name = _('Порог скидки')
+        verbose_name_plural = _('Регламент скидок')
 
 
 class AssistantConversation(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='assistant_conversations', db_column='user_id')
-    title = models.CharField('Заголовок', max_length=255, default='Новый диалог')
+    title = models.CharField(_('Заголовок'), max_length=255, default='Новый диалог')
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
 
@@ -1288,32 +1300,34 @@ class QuizAttempt(models.Model):
 
 
 class StudentDocumentType(models.TextChoices):
-    CERTIFICATE = 'CERTIFICATE', 'Сертификат'
-    CONTRACT = 'CONTRACT', 'Договор / Оферта'
+    CERTIFICATE = 'CERTIFICATE', _('Сертификат')
+    CONTRACT = 'CONTRACT', _('Договор / Оферта')
     WELCOME = 'WELCOME', 'Welcome Letter'
-    OTHER = 'OTHER', 'Другой документ'
+    OTHER = 'OTHER', _('Другой документ')
 
 
 class StudentDocument(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='documents', db_column='user_id')
-    doc_type = models.CharField(max_length=24, choices=StudentDocumentType.choices, default=StudentDocumentType.CERTIFICATE)
-    title = models.CharField(max_length=255)
-    media_asset = models.ForeignKey(MediaAsset, on_delete=models.SET_NULL, null=True, blank=True, db_column='media_asset_id')
-    file_url = models.CharField(max_length=500, blank=True, default='')
-    issued_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='issued_documents', db_column='issued_by_id')
-    created_at = models.DateTimeField(default=timezone.now)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='documents', db_column='user_id', verbose_name=_('Студент'))
+    doc_type = models.CharField(_('Тип документа'), max_length=24, choices=StudentDocumentType.choices, default=StudentDocumentType.CERTIFICATE)
+    title = models.CharField(_('Название'), max_length=255)
+    media_asset = models.ForeignKey(MediaAsset, on_delete=models.SET_NULL, null=True, blank=True, db_column='media_asset_id', verbose_name=_('Медиа-файл'))
+    file_url = models.CharField(_('Ссылка на файл'), max_length=500, blank=True, default='')
+    issued_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='issued_documents', db_column='issued_by_id', verbose_name=_('Выдал'))
+    created_at = models.DateTimeField(_('Создано'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'StudentDocument'
         ordering = ['-created_at']
+        verbose_name = _('Документ студента')
+        verbose_name_plural = _('Документы студентов')
 
 
 class ReferralStatus(models.TextChoices):
-    PENDING = 'PENDING', 'Ожидает подтверждения'
-    APPROVED = 'APPROVED', 'Подтверждён'
-    REJECTED = 'REJECTED', 'Отклонён'
+    PENDING = 'PENDING', _('Ожидает подтверждения')
+    APPROVED = 'APPROVED', _('Подтверждён')
+    REJECTED = 'REJECTED', _('Отклонён')
 
 
 class ReferralReward(models.Model):
@@ -1333,29 +1347,31 @@ class ReferralReward(models.Model):
 
 
 class FeedbackCategory(models.TextChoices):
-    COMPLAINT = 'COMPLAINT', 'Жалоба'
-    SUGGESTION = 'SUGGESTION', 'Предложение'
-    MENTOR_APPLICATION = 'MENTOR_APPLICATION', 'Заявка в менторы/преподаватели'
+    COMPLAINT = 'COMPLAINT', _('Жалоба')
+    SUGGESTION = 'SUGGESTION', _('Предложение')
+    MENTOR_APPLICATION = 'MENTOR_APPLICATION', _('Заявка в менторы/преподаватели')
 
 
 class FeedbackStatus(models.TextChoices):
-    NEW = 'NEW', 'Новое'
-    REVIEWED = 'REVIEWED', 'Рассмотрено'
-    CLOSED = 'CLOSED', 'Закрыто'
+    NEW = 'NEW', _('Новое')
+    REVIEWED = 'REVIEWED', _('Рассмотрено')
+    CLOSED = 'CLOSED', _('Закрыто')
 
 
 class StudentFeedback(models.Model):
     id = models.CharField(primary_key=True, max_length=64, default=generate_uuid, editable=False)
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='feedbacks', db_column='user_id')
-    category = models.CharField(max_length=32, choices=FeedbackCategory.choices, default=FeedbackCategory.SUGGESTION)
-    subject = models.CharField(max_length=255)
-    message = models.TextField()
-    status = models.CharField(max_length=16, choices=FeedbackStatus.choices, default=FeedbackStatus.NEW)
-    staff_reply = models.TextField(blank=True, default='')
-    created_at = models.DateTimeField(default=timezone.now)
-    updated_at = models.DateTimeField(default=timezone.now)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='feedbacks', db_column='user_id', verbose_name=_('Студент'))
+    category = models.CharField(_('Категория'), max_length=32, choices=FeedbackCategory.choices, default=FeedbackCategory.SUGGESTION)
+    subject = models.CharField(_('Тема'), max_length=255)
+    message = models.TextField(_('Сообщение'))
+    status = models.CharField(_('Статус'), max_length=16, choices=FeedbackStatus.choices, default=FeedbackStatus.NEW)
+    staff_reply = models.TextField(_('Ответ сотрудника'), blank=True, default='')
+    created_at = models.DateTimeField(_('Создано'), default=timezone.now)
+    updated_at = models.DateTimeField(_('Обновлено'), default=timezone.now)
 
     class Meta:
         managed = False
         db_table = 'StudentFeedback'
         ordering = ['-created_at']
+        verbose_name = _('Обратная связь')
+        verbose_name_plural = _('Обратная связь студентов')

@@ -1,6 +1,7 @@
 from datetime import timedelta, timezone as dt_timezone
 from uuid import NAMESPACE_URL, uuid4, uuid5
 from django.conf import settings
+from django.utils.translation import gettext_lazy as _
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -134,7 +135,7 @@ def extract_youtube_id(url: str) -> str:
 
 
 class StudyGroupDropdownFilter(DropdownFilter):
-    title = 'Учебная группа'
+    title = _('Учебная группа')
     parameter_name = 'study_group_name'
 
     def lookups(self, request, model_admin):
@@ -256,13 +257,13 @@ def burnout_nudge_view(request, user_id: str):
 
 
 class BurnoutRiskFilter(admin.SimpleListFilter):
-    title = 'Риск выгорания (4+ дней без сдач)'
+    title = _('Риск выгорания (4+ дней без сдач)')
     parameter_name = 'burnout_risk'
 
     def lookups(self, request, model_admin):
         return (
-            ('at_risk', 'В зоне риска (4+ дней / сбит стрик)'),
-            ('safe', 'Без риска выгорания'),
+            ('at_risk', _('В зоне риска (4+ дней / сбит стрик)')),
+            ('safe', _('Без риска выгорания')),
         )
 
     def queryset(self, request, queryset):
@@ -344,7 +345,7 @@ class SubmissionAdmin(ModelAdmin):
     ordering = ('-created_at',)
     readonly_fields = ('ai_review_panel', 'ai_reviewed_at', 'created_at', 'updated_at')
     fieldsets = (
-        ('Сдача и оценка', {
+        (_('Сдача и оценка'), {
             'fields': (
                 'user',
                 'task',
@@ -361,17 +362,17 @@ class SubmissionAdmin(ModelAdmin):
                 'reviewed_at',
             ),
         }),
-        ('🤖 AI-разбор', {
+        (_('🤖 AI-разбор'), {
             'fields': ('ai_review_panel', 'ai_reviewed_at'),
         }),
-        ('Системные даты', {
+        (_('Системные даты'), {
             'fields': ('created_at', 'updated_at'),
             'classes': ('collapse',),
         }),
     )
     actions = ['mark_accepted', 'mark_revision']
 
-    @admin.display(description='🤖 AI-разбор')
+    @admin.display(description=_('🤖 AI-разбор'))
     def ai_review_panel(self, obj):
         if not obj or not obj.ai_feedback:
             return format_html(
@@ -398,7 +399,7 @@ class SubmissionAdmin(ModelAdmin):
     def get_changelist_form(self, request, **kwargs):
         return SubmissionListForm
 
-    @admin.action(description='✅ Принять выбранные ДЗ (ACCEPTED)', permissions=['change'])
+    @admin.action(description=_('✅ Принять выбранные ДЗ (ACCEPTED)'), permissions=['change'])
     def mark_accepted(self, request, queryset):
         updated = 0
         skipped = 0
@@ -425,7 +426,7 @@ class SubmissionAdmin(ModelAdmin):
         msg = f'Принято работ: {updated}.' + (f' Пропущено: {skipped}.' if skipped else '')
         self.message_user(request, msg, level=messages.SUCCESS if not skipped else messages.WARNING)
 
-    @admin.action(description='🔄 Отправить на доработку (REVISION)', permissions=['change'])
+    @admin.action(description=_('🔄 Отправить на доработку (REVISION)'), permissions=['change'])
     def mark_revision(self, request, queryset):
         updated = 0
         skipped = 0
@@ -441,7 +442,7 @@ class SubmissionAdmin(ModelAdmin):
         msg = f'Отправлено на доработку: {updated}.' + (f' Пропущено: {skipped}.' if skipped else '')
         self.message_user(request, msg, level=messages.WARNING)
 
-    @admin.display(description='Текущий статус', ordering='status')
+    @admin.display(description=_('Текущий статус'), ordering='status')
     def status_badge(self, obj):
         label = obj.get_status_display()
         return format_html(
@@ -481,8 +482,8 @@ class StudyGroupStudentInline(TabularInline):
     readonly_fields = ('name', 'login', 'telegram_username', 'telegram_chat_id', 'current_month', 'streak_count')
     can_delete = False
     show_change_link = True
-    verbose_name = 'Студент'
-    verbose_name_plural = 'Студенты этой группы'
+    verbose_name = _('Студент')
+    verbose_name_plural = _('Студенты этой группы')
 
 
 @admin.register(StudyGroup)
@@ -501,19 +502,19 @@ class StudyGroupAdmin(ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
-    @admin.action(description='Архивировать выбранные группы', permissions=['change'])
+    @admin.action(description=_('Архивировать выбранные группы'), permissions=['change'])
     def archive_groups(self, request, queryset):
         if not is_admin_owner(request.user):
             raise PermissionDenied('Только владелец может архивировать группы.')
         queryset.update(is_active=False)
 
-    @admin.action(description='Активировать выбранные группы', permissions=['change'])
+    @admin.action(description=_('Активировать выбранные группы'), permissions=['change'])
     def activate_groups(self, request, queryset):
         if not is_admin_owner(request.user):
             raise PermissionDenied('Только владелец может активировать группы.')
         queryset.update(is_active=True)
 
-    @admin.action(description='📢 Отправить сообщение в Telegram студентам группы', permissions=['change'])
+    @admin.action(description=_('📢 Отправить сообщение в Telegram студентам группы'), permissions=['change'])
     def send_group_telegram_message(self, request, queryset):
         if not is_admin_owner(request.user):
             raise PermissionDenied('Только владелец может запускать массовую рассылку.')
@@ -593,21 +594,21 @@ class StudyGroupAdmin(ModelAdmin):
             _tasks_count=Coalesce(tasks_sq, Value(0)),
         )
 
-    @admin.display(description='Студентов', ordering='_students_count')
+    @admin.display(description=_('Студентов'), ordering='_students_count')
     def students_count_badge(self, obj):
         cnt = getattr(obj, '_students_count', None)
         if cnt is None:
             cnt = obj.students_count
         return format_html('<span class="merts-positive">{} студ.</span>', cnt)
 
-    @admin.display(description='Видеоуроков', ordering='_lessons_count')
+    @admin.display(description=_('Видеоуроков'), ordering='_lessons_count')
     def lessons_count_badge(self, obj):
         cnt = getattr(obj, '_lessons_count', None)
         if cnt is None:
             cnt = obj.lessons_count
         return format_html('<span class="merts-link">{} ур.</span>', cnt)
 
-    @admin.display(description='Заданий', ordering='_tasks_count')
+    @admin.display(description=_('Заданий'), ordering='_tasks_count')
     def tasks_count_badge(self, obj):
         cnt = getattr(obj, '_tasks_count', None)
         if cnt is None:
@@ -640,9 +641,9 @@ def clean_group(value, *, existing_value=None):
 
 class LessonAdminForm(forms.ModelForm):
     group_number = forms.CharField(widget=SearchableGroupWidget(),
-        label='Целевая учебная группа',
+        label=_('Целевая учебная группа'),
         required=False,
-        help_text='Выберите группу для видеоурока или оставьте пустым для всех групп месяца.',
+        help_text=_('Выберите группу для видеоурока или оставьте пустым для всех групп месяца.'),
     )
 
     class Meta:
@@ -728,16 +729,16 @@ class LessonAdmin(GroupSavingAdmin):
     list_filter = (StudyGroupDropdownFilter, 'month')
     list_editable = ('month', 'order', 'skill_branch', 'skill_badge', 'force_unlocked')
     fieldsets = (
-        ('Урок', {'fields': ('title', 'group_number', 'month', 'video_link', 'youtube_id', 'lesson_summary')}),
-        ('Карта навыков / Skill Tree', {'fields': ('skill_branch', 'skill_badge', 'order', 'force_unlocked')}),
-        ('Даты', {'fields': ('created_at', 'updated_at')}),
+        (_('Урок'), {'fields': ('title', 'group_number', 'month', 'video_link', 'youtube_id', 'lesson_summary')}),
+        (_('Карта навыков / Skill Tree'), {'fields': ('skill_branch', 'skill_badge', 'order', 'force_unlocked')}),
+        (_('Даты'), {'fields': ('created_at', 'updated_at')}),
     )
     search_fields = ('title', 'group_number', 'youtube_id')
     ordering = ('month', 'group_number', 'order')
     readonly_fields = ('youtube_id', 'created_at', 'updated_at')
     actions = ['broadcast_lesson_telegram']
 
-    @admin.display(description='Группа')
+    @admin.display(description=_('Группа'))
     def group_badge(self, obj):
         val = obj.group_number or 'ALL'
         text = 'Все группы' if val.upper() == 'ALL' else val
@@ -754,7 +755,7 @@ class LessonAdmin(GroupSavingAdmin):
             )
         return '—'
 
-    @admin.action(description="📢 Отправить/повторить уведомление в Telegram", permissions=['change'])
+    @admin.action(description=_("📢 Отправить/повторить уведомление в Telegram"), permissions=['change'])
     def broadcast_lesson_telegram(self, request, queryset):
         results = [notify_lesson_published(lesson) for lesson in queryset]
         self.message_user(request, telegram_delivery_report(results), level=telegram_delivery_level(results))
@@ -770,9 +771,9 @@ class LessonAdmin(GroupSavingAdmin):
 
 class TaskAdminForm(forms.ModelForm):
     group_number = forms.CharField(widget=SearchableGroupWidget(),
-        label='Целевая учебная группа',
+        label=_('Целевая учебная группа'),
         required=False,
-        help_text='Выберите группу для персонального ДЗ или оставьте пустым для всех групп месяца.',
+        help_text=_('Выберите группу для персонального ДЗ или оставьте пустым для всех групп месяца.'),
     )
 
     class Meta:
@@ -819,13 +820,13 @@ class TaskAdmin(GroupSavingAdmin):
     ordering = ('month', 'order')
     actions = ['broadcast_task_telegram']
 
-    @admin.display(description='Группа')
+    @admin.display(description=_('Группа'))
     def group_badge(self, obj):
         val = obj.group_number or 'ALL'
         text = 'Все группы' if val.upper() == 'ALL' else val
         return format_html('<span class="merts-badge">{}</span>', text)
 
-    @admin.action(description="📢 Отправить/повторить уведомление в Telegram", permissions=['change'])
+    @admin.action(description=_("📢 Отправить/повторить уведомление в Telegram"), permissions=['change'])
     def broadcast_task_telegram(self, request, queryset):
         results = [notify_task_published(task) for task in queryset]
         self.message_user(request, telegram_delivery_report(results), level=telegram_delivery_level(results))
@@ -901,9 +902,9 @@ class ScoreAdjustmentAdminForm(forms.ModelForm):
 
 
 class BulkBonusForm(forms.Form):
-    amount = forms.IntegerField(label='Баллы', min_value=1, max_value=10000)
-    reason = forms.CharField(label='Причина', max_length=4096)
-    month = forms.IntegerField(label='Месяц', min_value=1, max_value=24)
+    amount = forms.IntegerField(label=_('Баллы'), min_value=1, max_value=10000)
+    reason = forms.CharField(label=_('Причина'), max_length=4096)
+    month = forms.IntegerField(label=_('Месяц'), min_value=1, max_value=24)
     operation = forms.UUIDField(widget=forms.HiddenInput)
 
 
@@ -915,8 +916,8 @@ class ScoreAdjustmentInline(TabularInline):
     fields = ('amount', 'reason', 'month', 'admin', 'created_at')
     readonly_fields = ('admin', 'created_at')
     classes = ('collapse',)
-    verbose_name = 'Бонус / штраф'
-    verbose_name_plural = 'Бонусы и штрафы студента'
+    verbose_name = _('Бонус / штраф')
+    verbose_name_plural = _('Бонусы и штрафы студента')
 
     def get_queryset(self, request):
         return super().get_queryset(request).filter(counts_toward_score=True)
@@ -929,29 +930,29 @@ class UserAchievementInline(TabularInline):
     fields = ('achievement', 'awarded_at')
     readonly_fields = ('awarded_at',)
     classes = ('collapse',)
-    verbose_name = 'Достижение'
-    verbose_name_plural = 'Разблокированные достижения'
+    verbose_name = _('Достижение')
+    verbose_name_plural = _('Разблокированные достижения')
 
 
 class UserAdminForm(forms.ModelForm):
     new_password = forms.CharField(
-        label='Новый пароль',
+        label=_('Новый пароль'),
         required=False,
         min_length=8,
         max_length=1024,
         strip=False,
         widget=forms.PasswordInput(render_value=False),
-        help_text='Оставьте пустым, чтобы не менять пароль. Пароль автоматически хешируется.',
+        help_text=_('Оставьте пустым, чтобы не менять пароль. Пароль автоматически хешируется.'),
     )
     group_selector = forms.CharField(widget=SearchableGroupWidget(),
-        label='Учебная группа',
+        label=_('Учебная группа'),
         required=False,
-        help_text='Выберите группу для студента. Месяц будет определен автоматически.',
+        help_text=_('Выберите группу для студента. Месяц будет определен автоматически.'),
     )
     telegram_chat_id = forms.CharField(
         label='Telegram Chat ID',
         required=False,
-        help_text='Числовой Chat ID в Telegram для получения уведомлений. Заполняется автоматически при старте бота.',
+        help_text=_('Числовой Chat ID в Telegram для получения уведомлений. Заполняется автоматически при старте бота.'),
         widget=forms.TextInput(attrs={'placeholder': 'например, 123456789 или -1001234567890'}),
     )
 
@@ -1149,17 +1150,17 @@ class UserAdmin(GroupSavingAdmin):
             adjustment.save()
         formset.save_m2m()
 
-    @admin.display(description='Баллы рейтинга')
+    @admin.display(description=_('Баллы рейтинга'))
     def total_score(self, obj):
         return obj.calculate_total_score() if obj and not obj._state.adding else '—'
 
-    @admin.display(description='Доступные монеты')
+    @admin.display(description=_('Доступные монеты'))
     def available_coins(self, obj):
         from admin_panel.services.shop_service import shop_balance
 
         return shop_balance(obj)['availableCoins'] if obj and not obj._state.adding else '—'
 
-    @admin.action(description='Начислить бонусные баллы выбранным студентам', permissions=['change'])
+    @admin.action(description=_('Начислить бонусные баллы выбранным студентам'), permissions=['change'])
     def award_bulk_bonus(self, request, queryset):
         if not is_admin_owner(request.user):
             raise PermissionDenied
@@ -1198,7 +1199,7 @@ class UserAdmin(GroupSavingAdmin):
             return format_html('<span class="merts-warning">@{} (не активен)</span>', obj.telegram_username)
         return '—'
 
-    @admin.action(description="🧪 Проверить связь (отправить тест в Telegram)", permissions=['change'])
+    @admin.action(description=_("🧪 Проверить связь (отправить тест в Telegram)"), permissions=['change'])
     def test_telegram_connection(self, request, queryset):
         if not is_admin_owner(request.user):
             raise PermissionDenied('Только владелец может выполнять это действие.')
@@ -1209,7 +1210,7 @@ class UserAdmin(GroupSavingAdmin):
             else:
                 self.message_user(request, f"Внимание для @{user.login}: {report}", level=messages.WARNING)
 
-    @admin.action(description="🧮 Пересчитать баллы и обновить архив текущего месяца", permissions=['change'])
+    @admin.action(description=_("🧮 Пересчитать баллы и обновить архив текущего месяца"), permissions=['change'])
     def recalculate_student_scores(self, request, queryset):
         if not is_admin_owner(request.user):
             raise PermissionDenied('Только владелец может выполнять это действие.')
@@ -1266,7 +1267,7 @@ class UserAdmin(GroupSavingAdmin):
             level=messages.SUCCESS,
         )
 
-    @admin.action(description="🏆 Перепроверить условия всех ачивок", permissions=['change'])
+    @admin.action(description=_("🏆 Перепроверить условия всех ачивок"), permissions=['change'])
     def reevaluate_achievements(self, request, queryset):
         if not is_admin_owner(request.user):
             raise PermissionDenied('Только владелец может выполнять это действие.')
@@ -1282,7 +1283,7 @@ class UserAdmin(GroupSavingAdmin):
             level=messages.SUCCESS,
         )
 
-    @admin.action(description="📢 Отправить произвольное сообщение в Telegram", permissions=['change'])
+    @admin.action(description=_("📢 Отправить произвольное сообщение в Telegram"), permissions=['change'])
     def send_custom_telegram_message(self, request, queryset):
         if not is_admin_owner(request.user):
             raise PermissionDenied('Только владелец может выполнять массовую рассылку.')
@@ -1315,26 +1316,26 @@ class UserAdmin(GroupSavingAdmin):
         })
 
     fieldsets = (
-        ('Основная информация', {
+        (_('Основная информация'), {
             'fields': ('login', 'name', 'role', 'is_active'),
         }),
-        ('Доступ и пароль', {
+        (_('Доступ и пароль'), {
             'fields': ('new_password',),
-            'description': 'Смена пароля отзывает активные сессии и ссылки восстановления.',
+            'description': _('Смена пароля отзывает активные сессии и ссылки восстановления.'),
         }),
-        ('Telegram и бот', {
+        (_('Telegram и бот'), {
             'fields': ('telegram_chat_id', 'telegram', 'telegram_username', 'telegram_auth_code'),
-            'description': 'Настройки для бота Telegraf. Числовой Chat ID используется для роутинга карточек сдачи ДЗ менторам и отправки уведомлений.',
+            'description': _('Настройки для бота Telegraf. Числовой Chat ID используется для роутинга карточек сдачи ДЗ менторам и отправки уведомлений.'),
         }),
-        ('Обучение и менторство', {
+        (_('Обучение и менторство'), {
             'fields': ('mentor', 'group_selector', 'current_month', 'total_score', 'available_coins', 'streak_count', 'streak_freezes',
                        'deadline_boosters', 'last_active_date'),
         }),
-        ('Оформление профиля', {
+        (_('Оформление профиля'), {
             'fields': ('avatar_url', 'banner_url', 'active_avatar_frame', 'unlocked_avatar_frames', 'is_public_portfolio'),
             'classes': ('collapse',),
         }),
-        ('Системная информация', {
+        (_('Системная информация'), {
             'fields': ('id', 'created_at', 'updated_at'),
             'classes': ('collapse',),
         }),
@@ -1391,11 +1392,11 @@ class HackathonAdmin(ModelAdmin):
     search_fields = ('title',)
     actions = ('finalize_events',)
 
-    @admin.display(description='Статус')
+    @admin.display(description=_('Статус'))
     def status_now(self, obj):
         return HackathonStatus(obj.status_at(timezone.now())).label
 
-    @admin.display(description='Судейство')
+    @admin.display(description=_('Судейство'))
     def results_link(self, obj):
         url = reverse('admin:admin_panel_hackathonsubmission_changelist')
         return format_html('<a href="{}?team__hackathon__id__exact={}">Оценить работы</a>', url, obj.pk)
@@ -1416,7 +1417,7 @@ class HackathonAdmin(ModelAdmin):
     def has_finalize_permission(self, request):
         return is_admin_owner(request.user)
 
-    @admin.action(description='Подвести итоги, определить ТОП-3 и начислить призовые монеты', permissions=['finalize'])
+    @admin.action(description=_('Подвести итоги, определить ТОП-3 и начислить призовые монеты'), permissions=['finalize'])
     def finalize_events(self, request, queryset):
         if not self.has_finalize_permission(request):
             raise PermissionDenied
@@ -1445,7 +1446,7 @@ class HackathonTeamAdmin(ModelAdmin):
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related('members')
 
-    @admin.display(description='Участники')
+    @admin.display(description=_('Участники'))
     def member_names(self, obj):
         return ', '.join(user.name or user.login for user in obj.members.all())
 
@@ -1499,7 +1500,7 @@ class HackathonSubmissionAdmin(ModelAdmin):
     def github_link(self, obj):
         return format_html('<a href="{}" target="_blank" rel="noreferrer">GitHub</a>', obj.github_url)
 
-    @admin.display(description='Живой проект')
+    @admin.display(description=_('Живой проект'))
     def deploy_link(self, obj):
         return format_html('<a href="{}" target="_blank" rel="noreferrer">Деплой</a>', obj.deploy_url)
 
@@ -1655,15 +1656,15 @@ class AchievementAdminForm(forms.ModelForm):
     ]
 
     preset_icon = forms.ChoiceField(
-        label='Готовая иконка (пресет)',
+        label=_('Готовая иконка (пресет)'),
         required=False,
         choices=PRESET_ICON_CHOICES,
-        help_text='Выберите встроенную SVG-иконку из каталога платформы.',
+        help_text=_('Выберите встроенную SVG-иконку из каталога платформы.'),
     )
     custom_icon_file = forms.FileField(
-        label='Загрузить свою иконку (PNG / WebP / JPG / GIF)',
+        label=_('Загрузить свою иконку (PNG / WebP / JPG / GIF)'),
         required=False,
-        help_text='До 512 КБ; сжимается в WebP и сохраняется в PostgreSQL (SVG доступен только через готовые пресеты).',
+        help_text=_('До 512 КБ; сжимается в WebP и сохраняется в PostgreSQL (SVG доступен только через готовые пресеты).'),
         widget=forms.ClearableFileInput(
             attrs={'accept': '.png,.webp,.jpg,.jpeg,.gif,image/png,image/webp,image/jpeg,image/gif'}
         ),
@@ -1897,17 +1898,17 @@ class AchievementAdmin(ModelAdmin):
     actions = ['recalculate_and_award_students']
 
     fieldsets = (
-        ('Основная информация', {
+        (_('Основная информация'), {
             'fields': ('title', 'code', 'description', 'category', 'is_active'),
         }),
-        ('Иконка ачивки', {
+        (_('Иконка ачивки'), {
             'fields': ('icon_preview', 'preset_icon', 'custom_icon_file'),
         }),
-        ('Правило выдачи и баллы', {
+        (_('Правило выдачи и баллы'), {
             'fields': ('trigger_type', 'threshold', 'points'),
             'description': (
-                'Настройте правило автоматического награждения студентов. '
-                'Бэкенд проверяет все активные правила при проверке ДЗ, изменении баллов и регистрации.'
+                _('Настройте правило автоматического награждения студентов. '
+                'Бэкенд проверяет все активные правила при проверке ДЗ, изменении баллов и регистрации.')
             ),
         }),
     )
@@ -1958,7 +1959,7 @@ class AchievementAdmin(ModelAdmin):
         if deletable.exists():
             super().delete_queryset(request, deletable)
 
-    @admin.action(description='🏆 Пересчитать и выдать студентам', permissions=['change'])
+    @admin.action(description=_('🏆 Пересчитать и выдать студентам'), permissions=['change'])
     def recalculate_and_award_students(self, request, queryset):
         selected_ids = list(
             queryset.filter(is_active=True)
@@ -1983,7 +1984,7 @@ class AchievementAdmin(ModelAdmin):
             level=messages.SUCCESS,
         )
 
-    @admin.display(description='Иконка')
+    @admin.display(description=_('Иконка'))
     def list_icon(self, obj):
         src = resolve_icon_preview_src(obj.icon_url)
         fallback = resolve_icon_preview_src('')
@@ -1999,7 +2000,7 @@ class AchievementAdmin(ModelAdmin):
             fallback,
         )
 
-    @admin.display(description='Ачивка', ordering='title')
+    @admin.display(description=_('Ачивка'), ordering='title')
     def title_with_code(self, obj):
         return format_html(
             '<strong>{}</strong><br><code style="font-size:11px;color:#a1a1aa;">{}</code>',
@@ -2007,7 +2008,7 @@ class AchievementAdmin(ModelAdmin):
             obj.code,
         )
 
-    @admin.display(description='Условие', ordering='trigger_type')
+    @admin.display(description=_('Условие'), ordering='trigger_type')
     def rule_badge(self, obj):
         t = obj.trigger_type or 'MANUAL'
         th = obj.threshold
@@ -2031,18 +2032,18 @@ class AchievementAdmin(ModelAdmin):
             text,
         )
 
-    @admin.display(description='Награда', ordering='points')
+    @admin.display(description=_('Награда'), ordering='points')
     def points_badge(self, obj):
         return format_html('<span style="font-weight:700;color:#fbbf24;">+{} pts</span>', obj.points)
 
-    @admin.display(description='Получили', ordering='awarded_students_count')
+    @admin.display(description=_('Получили'), ordering='awarded_students_count')
     def awarded_count(self, obj):
         count = getattr(obj, 'awarded_students_count', None)
         if count is None:
             count = obj.user_achievements.count()
         return count
 
-    @admin.display(description='Предпросмотр иконки')
+    @admin.display(description=_('Предпросмотр иконки'))
     def icon_preview(self, obj):
         raw_url = (obj.icon_url or '').strip() if obj else ''
         src = resolve_icon_preview_src(raw_url)
@@ -2092,7 +2093,7 @@ class AchievementAdmin(ModelAdmin):
             '})();</script>'
         )
 
-    @admin.display(description='Тип иконки')
+    @admin.display(description=_('Тип иконки'))
     def icon_source_badge(self, obj):
         preset = find_preset_icon(obj.icon_url)
         if preset:
@@ -2125,8 +2126,8 @@ class MonthlyScoreArchiveAdmin(ModelAdmin):
 
 class InstructionPdfUploadForm(forms.Form):
     pdf_file = forms.FileField(
-        label='PDF-инструкция (MertsPlatform_Instruction.pdf)',
-        help_text='Только PDF (%PDF-), размер до 15 МБ.',
+        label=_('PDF-инструкция (MertsPlatform_Instruction.pdf)'),
+        help_text=_('Только PDF (%PDF-), размер до 15 МБ.'),
         widget=forms.ClearableFileInput(attrs={'accept': 'application/pdf,.pdf'}),
     )
 
@@ -2155,8 +2156,8 @@ class InstructionPdfUploadForm(forms.Form):
 
 class AuthBackgroundVideoUploadForm(forms.Form):
     video_file = forms.FileField(
-        label='Фоновое видео',
-        help_text='MP4 или WebM, до 20 МБ.',
+        label=_('Фоновое видео'),
+        help_text=_('MP4 или WebM, до 20 МБ.'),
         widget=forms.FileInput(attrs={'accept': 'video/mp4,video/webm'}),
     )
 
@@ -2187,7 +2188,7 @@ class MediaAssetAdmin(ModelAdmin):
         return is_admin_owner(request.user)
 
     @unfold_action(
-        description='Загрузить фоновое видео',
+        description=_('Загрузить фоновое видео'),
         url_path='upload-auth-background-video',
         permissions=['upload_auth_background_video'],
     )
@@ -2215,7 +2216,7 @@ class MediaAssetAdmin(ModelAdmin):
         })
 
     @unfold_action(
-        description='📄 Загрузить PDF-инструкцию',
+        description=_('📄 Загрузить PDF-инструкцию'),
         url_path='upload-instruction-pdf',
         permissions=['upload_instruction_pdf'],
     )
@@ -2262,7 +2263,7 @@ class MediaAssetAdmin(ModelAdmin):
     def get_queryset(self, request):
         return super().get_queryset(request).defer('data')
 
-    @admin.display(description='Превью')
+    @admin.display(description=_('Превью'))
     def asset_preview(self, obj):
         if not obj or not obj.pk:
             return '—'
@@ -2284,7 +2285,7 @@ class MediaAssetAdmin(ModelAdmin):
             obj.kind,
         )
 
-    @admin.display(description='Размер')
+    @admin.display(description=_('Размер'))
     def size_kb(self, obj):
         return f"{round((obj.size_bytes or 0) / 1024, 1)} КБ"
 
@@ -2346,7 +2347,7 @@ class PlatformSettingAdmin(ModelAdmin):
         return is_admin_owner(request.user)
 
     @unfold_action(
-        description='📄 Загрузить PDF-инструкцию',
+        description=_('📄 Загрузить PDF-инструкцию'),
         url_path='upload-instruction-pdf',
         permissions=['open_upload_instruction_pdf'],
     )
@@ -2376,7 +2377,7 @@ class PlatformSettingAdmin(ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return is_admin_owner(request.user)
 
-    @admin.action(description='🔄 Восстановить недостающие настройки по умолчанию', permissions=['change'])
+    @admin.action(description=_('🔄 Восстановить недостающие настройки по умолчанию'), permissions=['change'])
     def seed_default_settings(self, request, queryset):
         if not is_admin_owner(request.user):
             raise PermissionDenied('Только владелец может синхронизировать настройки.')
@@ -2384,7 +2385,7 @@ class PlatformSettingAdmin(ModelAdmin):
         invalidate_settings_cache()
         self.message_user(request, 'Дефолтные настройки платформы синхронизированы.', level=messages.SUCCESS)
 
-    @admin.action(description='⚡ Сбросить кеш настроек и /api/v1/system/config', permissions=['change'])
+    @admin.action(description=_('⚡ Сбросить кеш настроек и /api/v1/system/config'), permissions=['change'])
     def clear_settings_cache(self, request, queryset):
         if not is_admin_owner(request.user):
             raise PermissionDenied('Только владелец может сбрасывать кеш настроек.')
@@ -2394,13 +2395,13 @@ class PlatformSettingAdmin(ModelAdmin):
 
 class AuthVignettePhotoForm(forms.ModelForm):
     photo = forms.FileField(
-        label='Фото', required=False,
-        help_text='JPEG, PNG или WebP до 10 МБ. Вписывается в 900×1200 без обрезки и увеличения.',
+        label=_('Фото'), required=False,
+        help_text=_('JPEG, PNG или WebP до 10 МБ. Вписывается в 900×1200 без обрезки и увеличения.'),
         widget=forms.FileInput(attrs={'accept': 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'}),
     )
     quote = forms.CharField(
-        label='Цитата', required=False,
-        help_text='Без подписи автора. Пустое поле заменяется дефолтной цитатой.',
+        label=_('Цитата'), required=False,
+        help_text=_('Без подписи автора. Пустое поле заменяется дефолтной цитатой.'),
         widget=forms.Textarea(attrs={'rows': 4}),
     )
 
@@ -2459,16 +2460,16 @@ class AuthVignetteAdmin(ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
-    @admin.display(description='Экран')
+    @admin.display(description=_('Экран'))
     def screen_name(self, obj):
         return AUTH_VIGNETTES[obj.key.removeprefix('auth_vignette_')]['title']
 
-    @admin.display(description='Цитата')
+    @admin.display(description=_('Цитата'))
     def quote_text(self, obj):
         value = parse_setting_value(obj.value, 'json')
         return value.get('quote', '') if isinstance(value, dict) else ''
 
-    @admin.display(description='Фото')
+    @admin.display(description=_('Фото'))
     def image_preview(self, obj):
         value = parse_setting_value(obj.value, 'json')
         asset_id = value.get('asset_id') if isinstance(value, dict) else None
@@ -2518,7 +2519,7 @@ class AuthVignetteItemAdmin(ModelAdmin):
     has_delete_permission = has_view_permission
     has_add_permission = has_module_permission
 
-    @admin.display(description='Фото')
+    @admin.display(description=_('Фото'))
     def image_preview(self, obj):
         if not obj.media_asset_id:
             return 'Фото ещё не загружено'
@@ -2564,7 +2565,7 @@ class TelegramOutboxAdmin(ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return is_admin_owner(request.user)
 
-    @admin.action(description='🔁 Повторить неудачные отправки', permissions=['change'])
+    @admin.action(description=_('🔁 Повторить неудачные отправки'), permissions=['change'])
     def retry_failed(self, request, queryset):
         if not is_admin_owner(request.user):
             raise PermissionDenied('Только владелец может управлять очередью Telegram.')
@@ -2572,7 +2573,7 @@ class TelegramOutboxAdmin(ModelAdmin):
         res = retry_outbox_queryset(queryset.filter(status='failed'), drain_now=False)
         self.message_user(request, f"В очереди на повтор: {res['queued']}. Воркер доставит в фоне.", level=messages.SUCCESS)
 
-    @admin.action(description='📨 Повторить выбранные (кроме доставленных)', permissions=['change'])
+    @admin.action(description=_('📨 Повторить выбранные (кроме доставленных)'), permissions=['change'])
     def retry_selected(self, request, queryset):
         if not is_admin_owner(request.user):
             raise PermissionDenied('Только владелец может управлять очередью Telegram.')
@@ -2582,7 +2583,7 @@ class TelegramOutboxAdmin(ModelAdmin):
 
 
 class ShopProductForm(forms.ModelForm):
-    image = forms.ImageField(label='Загрузить изображение товара', required=False)
+    image = forms.ImageField(label=_('Загрузить изображение товара'), required=False)
 
     class Meta:
         model = ShopProduct
@@ -2665,11 +2666,11 @@ class ShopOrderAdmin(ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
-    @admin.action(description='✅ Отметить выданным', permissions=['change'])
+    @admin.action(description=_('✅ Отметить выданным'), permissions=['change'])
     def complete_orders(self, request, queryset):
         self._process_batch(request, queryset, ShopOrderStatus.COMPLETED)
 
-    @admin.action(description='❌ Отменить заказ и вернуть баллы', permissions=['change'])
+    @admin.action(description=_('❌ Отменить заказ и вернуть баллы'), permissions=['change'])
     def cancel_orders(self, request, queryset):
         self._process_batch(request, queryset, ShopOrderStatus.CANCELLED)
 

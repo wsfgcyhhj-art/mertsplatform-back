@@ -9,18 +9,22 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     // Inject a visible quick theme toggle button right into the top header bar
-    const headerRight = document.querySelector('#header .ms-auto');
+    const headerRight = document.querySelector('#header-inner .ml-auto, #header .ms-auto');
     if (headerRight && !document.getElementById('merts-theme-toggle')) {
       const btn = document.createElement('button');
       btn.id = 'merts-theme-toggle';
       btn.type = 'button';
       btn.className = 'merts-quick-theme-btn';
 
+      const isEn = (document.documentElement.lang || 'ru').toLowerCase().startsWith('en');
+      const lightLabel = isEn ? 'Light theme' : 'Светлая тема';
+      const darkLabel = isEn ? 'Dark theme' : 'Тёмная тема';
+
       const updateLabel = () => {
         const isDark = document.documentElement.classList.contains('dark');
         btn.innerHTML = isDark
-          ? '<span class="material-symbols-outlined" style="font-size:18px;">light_mode</span><span>Светлая тема</span>'
-          : '<span class="material-symbols-outlined" style="font-size:18px;">dark_mode</span><span>Темная тема</span>';
+          ? `<span class="material-symbols-outlined" style="font-size:18px;">light_mode</span><span>${lightLabel}</span>`
+          : `<span class="material-symbols-outlined" style="font-size:18px;">dark_mode</span><span>${darkLabel}</span>`;
       };
 
       updateLabel();

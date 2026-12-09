@@ -8,19 +8,19 @@
   <div style="margin-bottom: 18px; padding: 14px; border-radius: 10px; border: 1px solid #3f3f46; background: #09090b;">
     {% if active_asset %}
       <p style="margin: 0 0 6px 0; color: #e4e4e7;">
-        Активный файл в БД: <code>{{ active_asset.id }}</code> ({{ active_asset.size_bytes|filesizeformat }})
+        {% trans "Активный файл в БД:" %} <code>{{ active_asset.id }}</code> ({{ active_asset.size_bytes|filesizeformat }})
       </p>
     {% elif has_default_pdf %}
       <p style="margin: 0 0 6px 0; color: #fbbf24;">
-        Используется встроенный дефолтный файл <code>MertsPlatform_Instruction.pdf</code>.
+        {% trans "Используется встроенный дефолтный файл" %} <code>MertsPlatform_Instruction.pdf</code>.
       </p>
     {% else %}
       <p style="margin: 0 0 6px 0; color: #f87171;">
-        PDF-инструкция ещё не загружена.
+        {% trans "PDF-инструкция ещё не загружена." %}
       </p>
     {% endif %}
     <a href="{{ download_url }}" target="_blank" rel="noopener" style="color: #fbbf24; text-decoration: underline;">
-      Скачать текущую инструкцию ({{ download_url }})
+      {% trans "Скачать текущую инструкцию" %} ({{ download_url }})
     </a>
   </div>
 
@@ -50,10 +50,10 @@
 
     <div style="display: flex; gap: 12px;">
       <button type="submit" style="padding: 10px 20px; border-radius: 10px; border: none; background: #f59e0b; color: #09090b; font-weight: 700; cursor: pointer;">
-        Загрузить PDF
+        {% trans "Загрузить PDF" %}
       </button>
       <a href="{{ changelist_url }}" style="padding: 10px 20px; border-radius: 10px; border: 1px solid #3f3f46; color: #f4f4f5; text-decoration: none;">
-        Назад
+        {% trans "Назад" %}
       </a>
     </div>
   </form>
