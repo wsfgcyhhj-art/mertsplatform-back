@@ -3,7 +3,7 @@ from admin_panel.serializers import EmptyRequestSerializer
 from admin_panel.api_utils import MAX_PAGE_SIZE, qparam, parse_bool_param, resolve_ordering, paginate_list_or_qs
 from admin_panel.services.group_service import normalize_group_number
 from admin_panel.services.score_service import annotate_user_scores
-from django.db.models import Count, Q
+from django.db.models import Count, Max, Q, Sum
 from rest_framework.views import APIView
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -381,13 +381,19 @@ class GroupLeaderboardView(APIView):
                 continue
             total_counts_by_group[norm] = total_counts_by_group.get(norm, 0) + int(cnt or 0)
 
-        rows = list(
-            annotate_user_scores(
-                User.objects.filter(role=RoleChoices.STUDENT, is_active=True)
-                .exclude(group_number__isnull=True)
-                .exclude(group_number=''),
-                month=target_month,
-            ).values('group_number', 'total_score', 'tasks_accepted_count')
+        active_students = User.objects.filter(role=RoleChoices.STUDENT, is_active=True).exclude(
+            Q(group_number__isnull=True) | Q(group_number='')
+        )
+        rows = (
+            annotate_user_scores(active_students, month=target_month)
+            .values('group_number')
+            .annotate(
+                student_count=Count('pk'),
+                score_sum=Sum('total_score'),
+                accepted_sum=Sum('tasks_accepted_count'),
+                latest_student=Max('created_at'),
+            )
+            .order_by('-latest_student', 'group_number')
         )
 
         buckets = {}
@@ -406,17 +412,15 @@ class GroupLeaderboardView(APIView):
                     'acceptedTasksCount': 0,
                 }
                 buckets[norm] = bucket
-            bucket['activeStudentsCount'] += 1
-            bucket['totalScore'] += int(row['total_score'] or 0)
-            bucket['acceptedTasksCount'] += int(row['tasks_accepted_count'] or 0)
+            bucket['activeStudentsCount'] += row['student_count']
+            bucket['totalScore'] += int(row['score_sum'] or 0)
+            bucket['acceptedTasksCount'] += int(row['accepted_sum'] or 0)
 
         compiled = []
         for bucket in buckets.values():
             active_cnt = bucket['activeStudentsCount']
-            if active_cnt <= 0:
-                continue
             total_score = bucket['totalScore']
-            avg_score = round(total_score / active_cnt, 1) if active_cnt > 0 else 0.0
+            avg_score = round(total_score / active_cnt, 1)
             compiled.append({
                 'groupNumber': bucket['groupNumber'],
                 'studentsCount': bucket['studentsCount'],

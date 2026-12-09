@@ -1,3 +1,4 @@
+from itertools import islice
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -138,12 +139,18 @@ class HackathonListView(APIView):
         if err:
             return Response({'message': err}, status=400)
         now = timezone.now()
+        candidates = Hackathon.objects.only(
+            'title', 'description', 'allowed_groups', 'starts_at', 'ends_at', 'status',
+        )
+        visible_events = (event for event in candidates.iterator(chunk_size=limit) if can_enter(event, request.user))
+        visible_page = list(islice(visible_events, limit))
         membership = {
-            team.hackathon_id: 'SUBMITTED' if hasattr(team, 'solution') else 'REGISTERED'
-            for team in request.user.hackathon_teams.select_related('solution')
+            hackathon_id: 'SUBMITTED' if submission_id else 'REGISTERED'
+            for hackathon_id, submission_id in request.user.hackathon_teams.filter(
+                hackathon_id__in=[event.pk for event in visible_page],
+            ).values_list('hackathon_id', 'solution__pk')
         }
-        events = [event_data(event, now, membership.get(event.pk)) for event in Hackathon.objects.all()[:limit]
-                  if can_enter(event, request.user)]
+        events = [event_data(event, now, membership.get(event.pk)) for event in visible_page]
         return Response(HackathonListSerializer({'hackathons': events}).data)
 
 

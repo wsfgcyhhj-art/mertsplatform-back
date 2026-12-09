@@ -27,6 +27,7 @@ class AdminI18nTestCase(TestCase):
             email='i18n@example.com',
             password='Strong-Admin-Password-2026!',
         )
+        self.enterContext(self.settings(PLATFORM_OWNER_ADMIN_ID=str(self.admin_user.pk)))
 
     def test_admin_defaults_to_russian_even_with_english_accept_language(self):
         resp = self.client.get('/admin/login/', HTTP_ACCEPT_LANGUAGE='en-US,en;q=0.9')

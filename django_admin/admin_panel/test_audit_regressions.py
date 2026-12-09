@@ -940,7 +940,7 @@ class AuditV2RegressionTests(TransactionTestCase):
         self.assertFalse(bad_lesson_form.is_valid())
         lesson_admin = LessonAdmin(Lesson, admin.site)
         lesson = Lesson(title='L', month=1, video_link=long_bad_url)
-        with patch.object(lesson_admin, 'message_user'):
+        with override_settings(PLATFORM_OWNER_ADMIN_ID=str(dj_owner.pk)), patch.object(lesson_admin, 'message_user'):
             lesson_admin.save_model(owner_req, lesson, MagicMock(changed_data=[]), False)
         self.assertEqual(lesson.youtube_id, '')
 

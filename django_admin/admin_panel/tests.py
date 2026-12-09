@@ -2413,6 +2413,7 @@ class PlatformV2FeaturesTestCase(TransactionTestCase):
         s_js_inact = create_user(login='js_s3', role=RoleChoices.STUDENT, group_number='js-01', is_active=False)
         s_py1 = create_user(login='py_s1', role=RoleChoices.STUDENT, group_number='py-01', is_active=True)
         s_arch = create_user(login='arch_s1', role=RoleChoices.STUDENT, group_number='arch-01', is_active=True)
+        User.objects.filter(pk=s_js2.pk).update(group_number=' JS -01 ')
 
         t_m1 = Task.objects.create(title='M1 HW', description='d', topic='JS', month=1, max_score=100)
         t_m2 = Task.objects.create(title='M2 HW', description='d', topic='JS', month=2, max_score=100)
@@ -3431,6 +3432,19 @@ class LearningModulesTestCase(TransactionTestCase):
         self.api.force_authenticate(admin)
         self.assertEqual(self.api.post(f'{path}/{open_event.pk}/register-team').status_code, 403)
         self.assertEqual(self.api.post(f'{path}/{open_event.pk}/submit').status_code, 403)
+
+        newer = Hackathon.objects.create(
+            title='Хакатон другой группы', allowed_groups=['js-01'],
+            starts_at=now + timedelta(minutes=1), ends_at=now + timedelta(hours=1),
+        )
+        self.api.force_authenticate(outsider)
+        response = self.api.get(path, {'limit': 1})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([event['id'] for event in response.json()['hackathons']], [open_event.pk])
+        self.api.force_authenticate(admin)
+        response = self.api.get(path, {'limit': 1})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([event['id'] for event in response.json()['hackathons']], [newer.pk])
 
     def test_hackathon_registration_deadline_judging_and_coin_only_prizes(self):
         from datetime import timedelta
