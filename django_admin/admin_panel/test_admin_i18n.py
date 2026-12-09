@@ -123,3 +123,35 @@ class AdminI18nTestCase(TestCase):
         with translation.override('ru'):
             for key in ('All applications', 'Search apps and models...', 'Welcome back to', 'Dark', 'Light', 'System', 'Apply Filters', 'Reset filters'):
                 self.assertNotEqual(_(key), key, f'Missing RU Unfold translation for {key!r}')
+
+    def test_ajax_setlang_returns_translated_html_for_in_place_sync(self):
+        self.client.force_login(self.admin_user)
+        resp_en = self.client.post(
+            '/admin/i18n/setlang/',
+            {'language': 'en', 'next': '/admin/'},
+            follow=True,
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_en.status_code, 200)
+        self.assertIn('text/html', resp_en['Content-Type'])
+        body_en = resp_en.content.decode('utf-8')
+        self.assertIn('lang="en"', body_en)
+        self.assertIn('Study Groups', body_en)
+        self.assertEqual(self.client.cookies[settings.LANGUAGE_COOKIE_NAME].value, 'en')
+
+        resp_ru = self.client.post(
+            '/admin/i18n/setlang/',
+            {'language': 'ru', 'next': '/admin/'},
+            follow=True,
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_ru.status_code, 200)
+        body_ru = resp_ru.content.decode('utf-8')
+        self.assertIn('lang="ru"', body_ru)
+        self.assertIn('Учебные группы', body_ru)
+        self.assertEqual(self.client.cookies[settings.LANGUAGE_COOKIE_NAME].value, 'ru')
+
+        js_path = pathlib.Path(settings.BASE_DIR) / 'admin_panel/static/admin_panel/theme_init.js'
+        js_src = js_path.read_text(encoding='utf-8')
+        self.assertIn('/i18n/setlang/', js_src)
+        self.assertIn('DOMParser', js_src)

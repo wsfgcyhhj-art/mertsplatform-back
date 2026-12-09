@@ -202,3 +202,8 @@ a.merts-link {
   background: #d97706;
   color: #09090b;
 }
+
+.merts-lang-switch[aria-busy="true"] {
+  opacity: 0.65;
+  pointer-events: none;
+}
